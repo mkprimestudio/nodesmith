@@ -1,6 +1,6 @@
 # NodeSmith — prompt → n8n workflow
 
-Describe an automation in plain language. NodeSmith writes a complete **n8n workflow JSON** you can import, and draws the diagram on the canvas.
+Describe an automation in plain language. NodeSmith writes an n8n workflow JSON you can import, and draws the diagram on the canvas.
 
 **[Open the live app](https://mkprimestudio.github.io/nodesmith/)** — no install, no account, runs entirely in the browser.
 
@@ -10,13 +10,31 @@ Describe an automation in plain language. NodeSmith writes a complete **n8n work
 
 | Mode | Needs | What it does |
 | --- | --- | --- |
-| **Templates** | nothing | Matches your prompt (English or Arabic) against built-in automation patterns and fills in a complete, importable workflow. |
-| **Gemini** | a free Google AI Studio key | Sends your prompt to Gemini with an n8n schema guide and returns a workflow for anything you describe. The key stays in your browser's localStorage and goes only to Google. |
+| **Templates** (default) | nothing | Matches your prompt (English or Arabic) against built-in automation patterns and fills in a complete workflow. |
+| **Gemini** | your own Google AI Studio key | Sends your prompt to Gemini with an n8n schema guide and returns a workflow for anything you describe. |
+
+## About the Gemini key
+
+- Your prompt is sent to Google's Gemini API with your key. Usage counts against **that key's own quota and Google project**. The free tier has rate limits and can change. Nothing is billed to this project — there is no project, no server, no backend.
+- The key is **not saved by default**. It is held in memory for the session and is gone when you close the tab. It is written to this browser's `localStorage` only if you tick "Keep this key in this browser" when you enter it.
+- A key saved by an earlier version of this page is removed on load, and the page says so.
+- "Remove" in the key dialog clears the key from memory and from `localStorage`.
+- Nothing else leaves the page: no analytics, no backend, no third-party requests other than Google's API and the web font.
+
+## Drafts, not guarantees
+
+Every workflow this tool writes is a **draft**. It has not been through a real n8n import yet, and the app says so everywhere it matters: the JSON panel carries a draft banner, the import check starts with the same warning, and downloads are named `draft-*.json`.
+
+Before you enable a generated workflow, check:
+
+- **Nodes** — the right steps, in the right order, with the right branches.
+- **Destinations** — chat IDs, spreadsheet IDs, folders, addresses, endpoints.
+- **Credentials** — connect your own accounts. Generated nodes never carry credentials.
 
 ## What you get
 
-- Valid n8n workflow JSON: `name`, `nodes`, `connections`, `settings.executionOrder: v1` — the shape n8n's **Import from File** expects.
-- An import check that lists structural problems (missing targets, duplicate names, unknown node types, empty parameters) before you import.
+- Workflow JSON in the shape n8n's **Import from File** expects: `name`, `nodes`, `connections`, `settings.executionOrder: v1`.
+- A structural check that flags what it can see — duplicate names, connections to missing nodes, unknown node types, empty parameters. It is not a substitute for a real import.
 - A diagram drawn from the same JSON, with pan, zoom and fit.
 - Copy or download the `.json`, then in n8n: **Workflows → ⋯ → Import from File**.
 
@@ -29,10 +47,6 @@ Each pattern is a real workflow, not a sketch: it includes a trigger, connected 
 ## Node types it knows
 
 Core n8n nodes only, so imports work on a stock install: `scheduleTrigger`, `manualTrigger`, `webhook`, `formTrigger`, `telegramTrigger`, `gmailTrigger`, `errorTrigger`, `httpRequest`, `set`, `code`, `if`, `wait`, `gmail`, `telegram`, `slack`, `googleSheets`, `googleDrive`, `emailSend`, `rssFeedRead`, `respondToWebhook`, `noOp`.
-
-## Privacy
-
-No backend, no analytics, no build step. Template mode never leaves the page. With a Gemini key, the prompt goes from your browser straight to Google's API.
 
 ## Run locally
 
