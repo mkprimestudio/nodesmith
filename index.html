@@ -1,0 +1,1444 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NodeSmith — prompt to n8n workflow</title>
+<meta name="description" content="Describe an automation in plain language and get a complete, importable n8n workflow plus its diagram. Works offline with built-in patterns, or with a free Gemini API key for any prompt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#08090c; --panel:#0d0f14; --panel2:#12151b; --panel3:#171b22;
+  --line:#20242c; --line2:#171a20;
+  --text:#e8ebf2; --muted:#8b93a3; --dim:#616a7a;
+  --accent:#6c8cff; --accent2:#a97bff; --ok:#3ddc97; --warn:#f0b45c; --err:#ff6f6f;
+  --radius:10px; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(900px 420px at 18% -12%,rgba(108,140,255,.14),transparent 60%),
+    radial-gradient(700px 380px at 92% -6%,rgba(169,123,255,.10),transparent 62%);
+}
+.app-shell{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:54px 1fr 26px}
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line);
+  background:rgba(10,11,15,.72);backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#1b2233,#0e1118);border:1px solid #2a3242;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.mark svg{width:15px;height:15px}
+.brand h1{font-size:14px;font-weight:600;margin:0;letter-spacing:-.01em;white-space:nowrap}
+.brand .sub{font-size:11.5px;color:var(--dim);white-space:nowrap}
+.pill{font:600 10.5px/1 var(--mono);letter-spacing:.04em;color:#9fb2ff;background:rgba(108,140,255,.12);
+  border:1px solid rgba(108,140,255,.28);padding:5px 7px;border-radius:999px;text-transform:uppercase}
+.spacer{flex:1}
+.tbtn{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:8px;
+  border:1px solid var(--line);background:var(--panel2);color:#cfd6e4;font-size:12.5px;font-weight:500;
+  cursor:pointer;transition:.15s;white-space:nowrap}
+.tbtn:hover{background:var(--panel3);border-color:#2b3140;color:#fff}
+.tbtn svg{width:14px;height:14px;opacity:.85}
+.tbtn.on{border-color:rgba(108,140,255,.5);background:rgba(108,140,255,.14);color:#cdd8ff}
+/* ---------- layout ---------- */
+.main{display:grid;grid-template-columns:352px minmax(0,1fr) 412px;min-height:0}
+.panel{min-height:0;overflow:auto;background:var(--panel);border-right:1px solid var(--line)}
+.panel.right{border-right:none;border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.panel::-webkit-scrollbar,.json-view::-webkit-scrollbar,.inspector::-webkit-scrollbar{width:9px;height:9px}
+.panel::-webkit-scrollbar-thumb,.json-view::-webkit-scrollbar-thumb,.inspector::-webkit-scrollbar-thumb{background:#242a35;border-radius:9px;border:2px solid var(--panel)}
+.pad{padding:16px}
+.label{display:flex;align-items:center;justify-content:space-between;font:600 11px/1 Inter,sans-serif;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.label .count{font:500 10.5px/1 var(--mono);color:#4e5768;letter-spacing:0}
+.hint{font-size:11.5px;color:var(--dim);line-height:1.5;margin:8px 0 0}
+textarea#prompt{width:100%;min-height:118px;resize:vertical;padding:12px 13px;border-radius:var(--radius);
+  border:1px solid var(--line);background:#0a0c11;color:var(--text);font:13.5px/1.55 Inter,sans-serif;
+  outline:none;transition:.15s}
+textarea#prompt::placeholder{color:#525b6b}
+textarea#prompt:focus{border-color:rgba(108,140,255,.55);box-shadow:0 0 0 3px rgba(108,140,255,.10)}
+.seg{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:9px;background:#0a0c11;margin-top:14px}
+.seg button{flex:1;height:30px;border:0;border-radius:6px;background:transparent;color:var(--muted);
+  font:500 12px Inter,sans-serif;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button:hover{color:#dfe5f0}
+.seg button.active{background:var(--panel3);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+.seg button .dot{width:5px;height:5px;border-radius:50%;background:var(--ok)}
+.seg button.active .dot{background:var(--accent)}
+.gen{width:100%;height:40px;margin-top:14px;border:0;border-radius:9px;cursor:pointer;
+  background:linear-gradient(135deg,#5f7dfa,#8b5cf6);color:#fff;font:600 13.5px Inter,sans-serif;
+  display:flex;align-items:center;justify-content:center;gap:8px;transition:.15s;
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 20px -8px rgba(108,140,255,.7)}
+.gen:hover{filter:brightness(1.08)}
+.gen:active{transform:translateY(1px)}
+.gen[disabled]{opacity:.55;cursor:progress}
+.gen svg{width:15px;height:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:#aab3c4;border-radius:999px;
+  padding:5px 10px;font-size:11.5px;cursor:pointer;transition:.15s;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip:hover{border-color:#2f3646;color:#fff;background:var(--panel3)}
+.divider{height:1px;background:var(--line2);margin:16px 0}
+.meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;font-size:12px;color:var(--muted)}
+.meta-row b{color:#d8deea;font-weight:500}
+.meta-row .mono{font-family:var(--mono);font-size:11.5px;color:#9aa4b6}
+.alert{margin-top:12px;border:1px solid rgba(240,180,92,.28);background:rgba(240,180,92,.07);
+  color:#f2cf9c;border-radius:9px;padding:10px 11px;font-size:12px;line-height:1.5}
+.alert.err{border-color:rgba(255,111,111,.3);background:rgba(255,111,111,.07);color:#ffc0c0}
+.alert.ok{border-color:rgba(61,220,151,.28);background:rgba(61,220,151,.07);color:#a9f0cd}
+/* ---------- stage / canvas ---------- */
+.stage{position:relative;min-width:0;background:#07080b;overflow:hidden;display:flex;flex-direction:column}
+.stage-tools{position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:5;pointer-events:none}
+.stage-tools > *{pointer-events:auto}
+.wf-title{display:flex;align-items:center;gap:8px;height:30px;padding:0 11px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(15,18,24,.86);backdrop-filter:blur(8px);
+  font-size:12.5px;color:#cfd6e4;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wf-title b{font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis}
+.zoombar{margin-left:auto;display:flex;align-items:center;gap:2px;padding:3px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(15,18,24,.86);backdrop-filter:blur(8px)}
+.zoombar button{width:26px;height:24px;border:0;border-radius:5px;background:transparent;color:#a8b1c2;
+  cursor:pointer;font:500 13px var(--mono);display:grid;place-items:center}
+.zoombar button:hover{background:#1c2129;color:#fff}
+.zoombar .zval{font:500 11px var(--mono);color:#78829a;min-width:38px;text-align:center}
+.canvas{position:relative;flex:1;overflow:hidden;cursor:grab;
+  background-image:radial-gradient(rgba(255,255,255,.075) 1px,transparent 1px);background-size:24px 24px}
+.canvas.grabbing{cursor:grabbing}
+.canvas-inner{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+.edges{position:absolute;top:0;left:0;overflow:visible;pointer-events:none}
+.edges path{fill:none;stroke:#39414f;stroke-width:1.7}
+.edges path.hot{stroke:var(--accent)}
+.edge-label{font:600 10px var(--mono);fill:#7c8798;letter-spacing:.04em}
+.node{direction:ltr;text-align:left;position:absolute;width:196px;border-radius:10px;border:1px solid #262c37;
+  background:linear-gradient(180deg,#171b23,#12161d);box-shadow:0 10px 24px -14px #000,inset 0 1px 0 rgba(255,255,255,.035);
+  padding:9px 11px 10px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;overflow:hidden}
+.node:hover{border-color:#3a4356;box-shadow:0 14px 30px -14px #000,inset 0 1px 0 rgba(255,255,255,.05)}
+.node.sel{border-color:rgba(108,140,255,.85);box-shadow:0 0 0 2px rgba(108,140,255,.22),0 14px 30px -14px #000}
+.node.trigger{border-color:#2b3a52}
+.node.trigger::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,#6c8cff,#a97bff)}
+.node-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.node-ico{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:0 0 auto;
+  background:#1e2431;border:1px solid #2b3242;font:600 10.5px var(--mono);color:#9db0ff}
+.node.trigger .node-ico{color:#b7a4ff;border-color:#37305a;background:#221d33}
+.node-name{font-size:12.5px;font-weight:600;color:#e9edf5;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-type{padding-right:44px;font:500 10px var(--mono);color:#6d7789;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.02em}
+.node-badge{position:absolute;bottom:7px;right:9px;font:600 9px var(--mono);color:#5d6678;letter-spacing:.06em;text-transform:uppercase}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:40px;pointer-events:none}
+.empty-inner{max-width:390px}
+.empty h2{font-size:17px;font-weight:600;margin:0 0 8px;color:#dfe5f0;letter-spacing:-.01em}
+.empty p{font-size:13px;color:var(--dim);margin:0;line-height:1.6}
+.empty .glyph{width:46px;height:46px;border-radius:12px;margin:0 auto 16px;display:grid;place-items:center;
+  border:1px solid var(--line);background:var(--panel2)}
+.empty .glyph svg{width:22px;height:22px;opacity:.6}
+/* ---------- right panel ---------- */
+.tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+.tabs button{flex:1;height:32px;border:0;background:transparent;color:var(--muted);font:500 12.5px Inter,sans-serif;
+  cursor:pointer;border-bottom:2px solid transparent;transition:.15s}
+.tabs button:hover{color:#dfe5f0}
+.tabs button.active{color:#fff;border-bottom-color:var(--accent)}
+.tab-body{flex:1;min-height:0;display:none}
+.tab-body.active{display:flex;flex-direction:column}
+.json-tools{display:flex;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid var(--line2)}
+.json-tools .spacer{flex:1}
+.mini{height:26px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);
+  color:#b6bfd0;font:500 11.5px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.mini:hover{background:var(--panel3);color:#fff}
+.mini svg{width:12px;height:12px}
+.json-view{flex:1;margin:0;padding:12px 12px 24px;overflow:auto;font:12px/1.65 var(--mono);color:#c8d0de;
+  background:#0a0c11;white-space:pre;tab-size:2;direction:ltr;text-align:left;unicode-bidi:isolate}
+.json-view .key{color:#8fb0ff}
+.json-view .str{color:#9ee6b4}
+.json-view .num{color:#f2b98a}
+.json-view .bool{color:#c9a4ff}
+.json-view .null{color:#7f8b9e}
+.inspector{flex:1;overflow:auto;padding:12px}
+.insp{border:1px solid var(--line);border-radius:9px;padding:11px 12px;margin-bottom:9px;background:var(--panel2)}
+.insp h4{margin:0 0 3px;font-size:12.5px;font-weight:600;color:#e9edf5}
+.insp .t{font:500 10.5px var(--mono);color:#6d7789;word-break:break-all}
+.insp pre{direction:ltr;text-align:left;unicode-bidi:isolate;margin:9px 0 0;font:11.5px/1.6 var(--mono);color:#aab4c6;white-space:pre-wrap;word-break:break-word;
+  max-height:170px;overflow:auto;background:#0a0c11;border:1px solid var(--line2);border-radius:6px;padding:8px}
+.check{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:12px;color:#a9b2c2;border-bottom:1px solid var(--line2)}
+.check:last-child{border-bottom:0}
+.check .ico{flex:0 0 auto;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;
+  font-size:9px;font-weight:700;margin-top:1px}
+.check.ok .ico{background:rgba(61,220,151,.14);color:#3ddc97}
+.check.warn .ico{background:rgba(240,180,92,.14);color:#f0b45c}
+.check.err .ico{background:rgba(255,111,111,.14);color:#ff6f6f}
+/* ---------- status bar ---------- */
+.statusbar{display:flex;align-items:center;gap:14px;padding:0 12px;border-top:1px solid var(--line);
+  background:#0a0c10;font:500 11px var(--mono);color:#69738a;overflow:hidden;white-space:nowrap}
+.statusbar .sep{width:1px;height:12px;background:#232833}
+.statusbar .good{color:#4bd9a3}
+.statusbar .spacer{flex:1}
+.statusbar span{direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] .statusbar span{unicode-bidi:plaintext}
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:20px;
+  background:rgba(4,5,8,.72);backdrop-filter:blur(6px)}
+.modal.open{display:grid}
+.card{width:100%;max-width:470px;border-radius:14px;border:1px solid #262d3a;background:#0f1218;
+  box-shadow:0 30px 80px -30px #000;overflow:hidden}
+.card header{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.card header h3{margin:0 0 4px;font-size:14.5px;font-weight:600}
+.card header p{margin:0;font-size:12px;color:var(--dim);line-height:1.5}
+.card .body{padding:16px 18px}
+.card .foot{display:flex;gap:8px;justify-content:flex-end;padding:0 18px 16px}
+input[type=text],input[type=password],select{width:100%;height:36px;padding:0 11px;border-radius:8px;
+  border:1px solid var(--line);background:#0a0c11;color:var(--text);font:12.5px var(--mono);outline:none}
+input:focus,select:focus{border-color:rgba(108,140,255,.55);box-shadow:0 0 0 3px rgba(108,140,255,.1)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px}
+.btn-primary{height:34px;padding:0 14px;border:0;border-radius:8px;cursor:pointer;color:#fff;
+  background:linear-gradient(135deg,#5f7dfa,#8b5cf6);font:600 12.5px Inter,sans-serif}
+.btn-ghost{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:transparent;
+  color:#b6bfd0;font:500 12.5px Inter,sans-serif;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,12px);z-index:60;opacity:0;
+  padding:9px 14px;border-radius:9px;border:1px solid #2a3140;background:#151a22;color:#e6ebf5;
+  font-size:12.5px;box-shadow:0 12px 30px -12px #000;transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+a{color:#9db4ff}
+@media (max-width:1180px){
+  body{overflow:auto}
+  .app-shell{height:auto;min-height:100%;grid-template-rows:54px auto 26px}
+  .main{grid-template-columns:1fr}
+  .panel{border-right:0;border-bottom:1px solid var(--line);max-height:none}
+  .panel.right{border-left:0;border-top:1px solid var(--line)}
+  .stage{height:56vh;min-height:380px}
+  .statusbar{position:sticky;bottom:0}
+}
+html[dir=rtl] .brand h1,html[dir=rtl] .empty h2{letter-spacing:0}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="6" cy="6" r="3" stroke="#8ea7ff" stroke-width="1.7"/><circle cx="18" cy="12" r="3" stroke="#b39dff" stroke-width="1.7"/><circle cx="6" cy="18" r="3" stroke="#8ea7ff" stroke-width="1.7"/><path d="M8.6 7.4 15.4 10.7M15.4 13.3 8.6 16.6" stroke="#6b7793" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </span>
+      <div>
+        <h1>NodeSmith</h1>
+        <div class="sub" data-i18n="tagline">prompt → n8n workflow</div>
+      </div>
+      <span class="pill">beta</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="langBtn" title="Language">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/></svg>
+      <span id="langLabel">AR</span>
+    </button>
+    <button class="tbtn" id="keyBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 7a4 4 0 1 0 3.5 6H21v3h-2v2h-3v-2h-2.5A4 4 0 0 1 14 7Z"/></svg>
+      <span data-i18n="apiKey">Gemini key</span>
+    </button>
+    <button class="tbtn" id="howBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 16v-1a3 3 0 1 0-3-3"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg>
+      <span data-i18n="how">How it works</span>
+    </button>
+    <a class="tbtn" id="ghBtn" href="https://github.com/mkprimestudio/nodesmith" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.1-1.47-1.1-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.88 1.52 2.34 1.08 2.9.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </header>
+  <div class="main">
+    <aside class="panel left"><div class="pad">
+      <div class="label"><span data-i18n="prompt">Prompt</span><span class="count" id="charCount">0</span></div>
+      <textarea id="prompt" dir="auto" spellcheck="false"></textarea>
+      <div class="seg" id="modeSeg">
+        <button data-mode="templates" class="active"><span class="dot"></span><span data-i18n="modeOffline">Templates</span></button>
+        <button data-mode="gemini"><span class="dot" style="background:#5b6b8a"></span><span>Gemini</span></button>
+      </div>
+      <button class="gen" id="genBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z" stroke-linejoin="round"/></svg>
+        <span data-i18n="generate">Generate workflow</span>
+      </button>
+      <p class="hint" id="modeHint"></p>
+      <div class="divider"></div>
+      <div class="label"><span data-i18n="examples">Examples</span></div>
+      <div class="chips" id="examples"></div>
+      <div class="divider"></div>
+      <div class="label"><span data-i18n="details">Details</span></div>
+      <div class="meta-row"><span data-i18n="pattern">Pattern</span><b id="mPattern">—</b></div>
+      <div class="meta-row"><span data-i18n="engine">Engine</span><span class="mono" id="mEngine">offline</span></div>
+      <div class="meta-row"><span data-i18n="size">Size</span><span class="mono" id="mSize">—</span></div>
+      <div id="leftAlerts"></div>
+    </div></aside>
+    <section class="stage">
+      <div class="stage-tools">
+        <div class="wf-title"><span data-i18n="workflow">Workflow</span><b id="wfName">—</b></div>
+        <div class="zoombar">
+          <button id="zoomOut" title="Zoom out">−</button>
+          <span class="zval" id="zval">100%</span>
+          <button id="zoomIn" title="Zoom in">+</button>
+          <button id="fitBtn" title="Fit" style="width:auto;padding:0 8px;font-size:10.5px" data-i18n="fit">FIT</button>
+        </div>
+      </div>
+      <div class="canvas" id="canvas">
+        <div class="canvas-inner" id="canvasInner">
+          <svg class="edges" id="edges"></svg>
+          <div id="nodes"></div>
+        </div>
+        <div class="empty" id="empty">
+          <div class="empty-inner">
+            <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="#8ea7ff" stroke-width="1.5"><rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h4a3 3 0 0 1 3 3v4" stroke-linecap="round"/></svg></div>
+            <h2 data-i18n="emptyTitle">Describe the automation. Get the workflow.</h2>
+            <p data-i18n="emptyBody">Type what should happen in plain language — or pick an example on the left — and NodeSmith builds a complete n8n workflow you can import, with the diagram drawn here.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <aside class="panel right">
+      <div class="tabs">
+        <button class="active" data-tab="json" data-i18n="tabJson">Workflow JSON</button>
+        <button data-tab="inspect" data-i18n="tabNodes">Nodes</button>
+        <button data-tab="check" data-i18n="tabCheck">Import check</button>
+      </div>
+      <div class="tab-body active" id="tab-json">
+        <div class="json-tools">
+          <button class="mini" id="copyBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/></svg><span data-i18n="copy">Copy</span></button>
+          <button class="mini" id="dlBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14"/></svg><span data-i18n="download">Download</span></button>
+          <div class="spacer"></div>
+          <span class="mono" style="direction:ltr;font:500 10.5px var(--mono);color:#5d6678" id="jsonSize"></span>
+        </div>
+        <pre class="json-view" id="jsonView"></pre>
+      </div>
+      <div class="tab-body" id="tab-inspect"><div class="inspector" id="inspector"></div></div>
+      <div class="tab-body" id="tab-check"><div class="inspector" id="checks"></div></div>
+    </aside>
+  </div>
+  <footer class="statusbar">
+    <span id="stNodes">0 nodes</span><span class="sep"></span>
+    <span id="stConns">0 connections</span><span class="sep"></span>
+    <span id="stCheck">ready</span><span class="sep"></span>
+    <span id="stEngine">offline patterns</span>
+    <span class="spacer"></span>
+    <span id="stModel">no key</span>
+  </footer>
+</div>
+<div class="modal" id="keyModal">
+  <div class="card">
+    <header>
+      <h3 data-i18n="keyTitle">Gemini API key</h3>
+      <p data-i18n="keyBody">Optional. A free key from Google AI Studio unlocks any prompt. It is saved only in this browser (localStorage) and sent only to Google's API — never to us, because there is no server.</p>
+    </header>
+    <div class="body">
+      <div class="field">
+        <label data-i18n="keyLabel">API key</label>
+        <input type="password" id="keyInput" placeholder="AIza..." autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label data-i18n="modelLabel">Model</label>
+        <select id="modelSelect"><option value="">—</option></select>
+      </div>
+      <p class="hint" id="keyStatus" data-i18n="keyHint">Get one free at aistudio.google.com/apikey → "Create API key".</p>
+    </div>
+    <div class="foot">
+      <button class="btn-ghost" id="keyClear" data-i18n="remove">Remove</button>
+      <button class="btn-ghost" id="keyCancel" data-i18n="cancel">Cancel</button>
+      <button class="btn-primary" id="keySave" data-i18n="save">Save</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="howModal">
+  <div class="card">
+    <header>
+      <h3 data-i18n="howTitle">How NodeSmith works</h3>
+      <p data-i18n="howBody">Prompt in, workflow out — the diagram is drawn from the JSON that n8n imports, so what you see is what you get.</p>
+    </header>
+    <div class="body" id="howBodyList"></div>
+    <div class="foot"><button class="btn-primary" id="howClose" data-i18n="close">Close</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script type="application/json" id="wfOut"></script>
+<script>
+"use strict";
+/* ============================================================
+   NodeSmith — prompt → n8n workflow
+   Single file, no build step, no server. MIT licensed.
+   ============================================================ */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const uid = () => (self.crypto && crypto.randomUUID ? crypto.randomUUID()
+  : "id-" + Math.random().toString(16).slice(2) + Date.now().toString(16));
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const LS = { key: "nodesmith.gemini.key", model: "nodesmith.gemini.model", lang: "nodesmith.lang" };
+
+const state = {
+  lang: localStorage.getItem(LS.lang) || "en",
+  mode: "templates",
+  key: localStorage.getItem(LS.key) || "",
+  model: localStorage.getItem(LS.model) || "",
+  models: [],
+  workflow: null,
+  meta: { pattern: "", engine: "offline", note: "" },
+  issues: [],
+  selected: null,
+  view: { x: 60, y: 60, k: 1 }
+};
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+  en: {
+    tagline: "prompt → n8n workflow", apiKey: "Gemini key", how: "How it works", prompt: "Prompt",
+    modeOffline: "Templates", generate: "Generate workflow", examples: "Examples", details: "Details",
+    pattern: "Pattern", engine: "Engine", size: "Size", workflow: "Workflow", fit: "FIT",
+    emptyTitle: "Describe the automation. Get the workflow.",
+    emptyBody: "Type what should happen in plain language — or pick an example on the left — and NodeSmith builds a complete n8n workflow you can import, with the diagram drawn here.",
+    tabJson: "Workflow JSON", tabNodes: "Nodes", tabCheck: "Import check", copy: "Copy", download: "Download",
+    keyTitle: "Gemini API key",
+    keyBody: "Optional. A free key from Google AI Studio unlocks any prompt. It is saved only in this browser (localStorage) and sent only to Google's API — never to us, because there is no server.",
+    keyLabel: "API key", modelLabel: "Model",
+    keyHint: 'Get one free at aistudio.google.com/apikey → "Create API key".',
+    remove: "Remove", cancel: "Cancel", save: "Save", close: "Close",
+    howTitle: "How NodeSmith works",
+    howBody: "Prompt in, workflow out — the diagram is drawn from the JSON that n8n imports, so what you see is what you get.",
+    hintOffline: "No key needed. Matches your prompt against built-in automation patterns and fills in a complete workflow.",
+    hintGemini: "Your prompt goes to Gemini with an n8n schema guide, and comes back as a full workflow. Free tier works.",
+    genEmpty: "Write a prompt first, or pick an example.",
+    genNoKey: "Add a free Gemini key to use any prompt.",
+    copyOk: "JSON copied", copyFail: "Copy failed — select the JSON and copy manually.",
+    downloaded: "Workflow file downloaded",
+    checking: "Checking…", generating: "Generating…", thinking: "Asking Gemini…",
+    noMatch: "No exact pattern matched — here is a general starter. Add a Gemini key for anything custom.",
+    matched: "Matched pattern", generated: "Generated by Gemini",
+    validAll: "All import checks passed",
+    nodes: "nodes", connections: "connections", offline: "offline patterns", noKey: "no key",
+    keySaved: "Key saved in this browser", keyRemoved: "Key removed", keyInvalid: "That key did not work. Check it and try again.",
+    modelsLoaded: "models available", testing: "Checking key…",
+    how1t: "1. Describe it", how1b: "One sentence is enough: what triggers it, what should happen, where the result goes.",
+    how2t: "2. Generate", how2b: "Offline mode assembles a known pattern. Gemini mode writes a workflow for anything, guided by a schema of core n8n nodes.",
+    how3t: "3. Import into n8n", how3b: "Download the JSON, open n8n → Workflows → ⋯ → Import from File. Connect your accounts, then run it.",
+    how4t: "Privacy", how4b: "No server, no analytics. Offline mode never leaves the page; with a key, only Google sees your prompt.",
+    s1: "Trigger", s2: "Step", s3: "Trigger"
+  },
+  ar: {
+    tagline: "برومبت ← ووركفلو n8n", apiKey: "مفتاح Gemini", how: "إزاي بيشتغل", prompt: "البرومبت",
+    modeOffline: "قوالب", generate: "اعمل الووركفلو", examples: "أمثلة", details: "التفاصيل",
+    pattern: "النمط", engine: "المحرك", size: "الحجم", workflow: "ووركفلو", fit: "ملاءمة",
+    emptyTitle: "اوصف الأتمتة، وخد الووركفلو.",
+    emptyBody: "اكتب اللي عايز يحصل بلغتك العادية — أو اختار مثال من الشمال — وNodeSmith يبني ووركفلو n8n كامل تقدر تستورده، والرسمة بتظهر هنا.",
+    tabJson: "JSON الووركفلو", tabNodes: "النودز", tabCheck: "فحص الاستيراد", copy: "نسخ", download: "تنزيل",
+    keyTitle: "مفتاح Gemini API",
+    keyBody: "اختياري. مفتاح مجاني من Google AI Studio يفتح أي برومبت. بيتحفظ في المتصفح ده بس (localStorage) وبيتبعت لجوجل بس — مفيش سيرفر عندنا.",
+    keyLabel: "المفتاح", modelLabel: "الموديل",
+    keyHint: 'هاته مجانًا من aistudio.google.com/apikey ← "Create API key".',
+    remove: "حذف", cancel: "إلغاء", save: "حفظ", close: "إغلاق",
+    howTitle: "NodeSmith بيشتغل إزاي",
+    howBody: "برومبت يدخل، ووركفلو يطلع — والرسمة بتترسم من نفس الـJSON اللي n8n بيستورده، فاللي بتشوفه هو اللي هيتنفّذ.",
+    hintOffline: "من غير مفتاح. بيطابق برومبتك مع أنماط أتمتة جاهزة ويملا ووركفلو كامل.",
+    hintGemini: "برومبتك بيروح لـGemini مع دليل سكيما n8n، ويرجع ووركفلو كامل. الطبقة المجانية كافية.",
+    genEmpty: "اكتب برومبت الأول، أو اختار مثال.",
+    genNoKey: "ضيف مفتاح Gemini المجاني عشان تستخدم أي برومبت.",
+    copyOk: "الـJSON اتنسخ", copyFail: "النسخ فشل — حدد الـJSON وانسخه يدوي.",
+    downloaded: "ملف الووركفلو اتنزّل",
+    checking: "بيفحص…", generating: "بيولّد…", thinking: "بيسأل Gemini…",
+    noMatch: "مفيش نمط مطابق بالظبط — دي بداية عامة. ضيف مفتاح Gemini لأي حاجة مخصصة.",
+    matched: "النمط المطابق", generated: "اتولد بـGemini",
+    validAll: "كل فحوصات الاستيراد نجحت",
+    nodes: "نود", connections: "وصلة", offline: "أنماط أوفلاين", noKey: "من غير مفتاح",
+    keySaved: "المفتاح اتحفظ في المتصفح", keyRemoved: "المفتاح اتحذف", keyInvalid: "المفتاح مش شغال. راجعه وجرب تاني.",
+    modelsLoaded: "موديل متاح", testing: "بيفحص المفتاح…",
+    how1t: "١. اوصف", how1b: "جملة واحدة كفاية: إيه اللي يشغّله، إيه اللي يحصل، والنتيجة تروح فين.",
+    how2t: "٢. ولّد", how2b: "وضع القوالب يجمّع نمط معروف. وضع Gemini يكتب ووركفلو لأي حاجة، بمساعدة سكيما لنودز n8n الأساسية.",
+    how3t: "٣. استورد في n8n", how3b: "نزّل الـJSON، افتح n8n ← Workflows ← ⋯ ← Import from File. اربط حساباتك وشغّله.",
+    how4t: "الخصوصية", how4b: "مفيش سيرفر ومفيش تتبع. وضع القوالب مبيخرجش من الصفحة؛ وبالمفتاح، جوجل بس اللي بتشوف البرومبت.",
+    s1: "مشغّل", s2: "خطوة", s3: "مشغّل"
+  }
+};
+const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k;
+
+/* ---------------- node catalog ---------------- */
+/* type -> {label, icon, v (typeVersion), trigger} */
+const NODE_SPEC = {
+  "n8n-nodes-base.manualTrigger":   { label: "Manual Trigger", icon: "▶", v: 1,   trigger: true },
+  "n8n-nodes-base.scheduleTrigger": { label: "Schedule Trigger", icon: "⏱", v: 1.2, trigger: true },
+  "n8n-nodes-base.webhook":         { label: "Webhook", icon: "⇢", v: 2,   trigger: true },
+  "n8n-nodes-base.formTrigger":     { label: "Form Trigger", icon: "▤", v: 2.1, trigger: true },
+  "n8n-nodes-base.telegramTrigger": { label: "Telegram Trigger", icon: "✈", v: 1.1, trigger: true },
+  "n8n-nodes-base.gmailTrigger":    { label: "Gmail Trigger", icon: "✉", v: 1.2, trigger: true },
+  "n8n-nodes-base.errorTrigger":    { label: "Error Trigger", icon: "!", v: 1,   trigger: true },
+  "n8n-nodes-base.httpRequest":     { label: "HTTP Request", icon: "⇄", v: 4.2 },
+  "n8n-nodes-base.set":             { label: "Edit Fields", icon: "{}", v: 3.4 },
+  "n8n-nodes-base.code":            { label: "Code", icon: "</>", v: 2 },
+  "n8n-nodes-base.if":              { label: "If", icon: "◇", v: 2.2 },
+  "n8n-nodes-base.filter":          { label: "Filter", icon: "▽", v: 2.2 },
+  "n8n-nodes-base.switch":          { label: "Switch", icon: "⑂", v: 3.2 },
+  "n8n-nodes-base.merge":           { label: "Merge", icon: "⋈", v: 3 },
+  "n8n-nodes-base.wait":            { label: "Wait", icon: "◷", v: 1.1 },
+  "n8n-nodes-base.gmail":           { label: "Gmail", icon: "✉", v: 2.1 },
+  "n8n-nodes-base.telegram":        { label: "Telegram", icon: "✈", v: 1.2 },
+  "n8n-nodes-base.slack":           { label: "Slack", icon: "#", v: 2.3 },
+  "n8n-nodes-base.googleSheets":    { label: "Google Sheets", icon: "▦", v: 4.5 },
+  "n8n-nodes-base.googleDrive":     { label: "Google Drive", icon: "△", v: 3 },
+  "n8n-nodes-base.emailSend":       { label: "Send Email", icon: "@", v: 2.1 },
+  "n8n-nodes-base.rssFeedRead":     { label: "RSS Read", icon: "≋", v: 1.1 },
+  "n8n-nodes-base.respondToWebhook":{ label: "Respond to Webhook", icon: "↩", v: 1.1 },
+  "n8n-nodes-base.noOp":            { label: "No Operation", icon: "·", v: 1 },
+  "n8n-nodes-base.stickyNote":      { label: "Sticky Note", icon: "▭", v: 1 }
+};
+const nodeLabel = (type) => (NODE_SPEC[type] && NODE_SPEC[type].label) || String(type).split(".").pop();
+const nodeIcon = (type) => (NODE_SPEC[type] && NODE_SPEC[type].icon) || "◆";
+const isTrigger = (type) => !!(NODE_SPEC[type] && NODE_SPEC[type].trigger);
+const knownType = (type) => !!NODE_SPEC[type] || /^@n8n\/n8n-nodes-langchain\./.test(type);
+
+/* ---------------- workflow helpers ---------------- */
+function node(name, type, pos, parameters, extra) {
+  const spec = NODE_SPEC[type];
+  return Object.assign({
+    parameters: parameters || {},
+    name,
+    type,
+    typeVersion: (spec && spec.v) || 1,
+    position: pos || [0, 0],
+    id: uid()
+  }, extra || {});
+}
+function workflow(name, nodes, connections) {
+  return {
+    name,
+    nodes,
+    connections,
+    settings: { executionOrder: "v1" },
+    pinData: {},
+    active: false,
+    tags: []
+  };
+}
+function chain(names) {
+  const c = {};
+  for (let i = 0; i < names.length - 1; i++) {
+    c[names[i]] = { main: [[{ node: names[i + 1], type: "main", index: 0 }]] };
+  }
+  return c;
+}
+function cond(leftValue, rightValue, opType, opName, operation) {
+  return {
+    options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 },
+    conditions: [{
+      id: uid(),
+      leftValue,
+      rightValue,
+      operator: { type: opType || "string", operation: operation || "contains", name: opName || "filter.operator.contains" }
+    }],
+    combinator: "and"
+  };
+}
+const row = (n, y) => [n * 240, y || 0];
+/* ============================================================
+   Offline pattern library
+   Each builder returns a complete, importable n8n workflow.
+   ============================================================ */
+const TEMPLATES = [
+  {
+    id: "daily-digest",
+    title: { en: "Daily digest → Telegram", ar: "ملخص يومي → تليجرام" },
+    keywords: ["daily", "every day", "every morning", "each morning", "digest", "summary", "roundup", "news", "top stories", "morning",
+      "ملخص", "يومي", "كل يوم", "كل صبح", "الصبح", "صباحا", "صباحاً", "أخبار", "اخبار", "تليجرام", "تلجرام", "ملخص يومي"],
+    fill: { en: "Telegram chat ID, and the API URL if you want a different source", ar: "chat ID بتاع تليجرام، ولينك الـAPI لو عايز مصدر تاني" },
+    build(ctx) {
+      const nodes = [
+        node("Every day at " + pad(ctx.hour) + ":00", "n8n-nodes-base.scheduleTrigger", row(0),
+          { rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: ctx.hour, triggerAtMinute: 0 }] } }),
+        node("Fetch top stories", "n8n-nodes-base.httpRequest", row(1),
+          { url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10", options: {} }),
+        node("Build the message", "n8n-nodes-base.code", row(2),
+          { jsCode: "const hits = ($input.first().json.hits) || [];\nconst lines = hits.slice(0, 5).map((h, i) => (i + 1) + \". \" + (h.title || h.story_title || \"Untitled\"));\nreturn [{ json: { message: lines.join(\"\\n\") || \"Nothing new today\" } }];" }),
+        node("Send to Telegram", "n8n-nodes-base.telegram", row(3),
+          { chatId: "", text: "={{ $json.message }}", additionalFields: {} })
+      ];
+      return { workflow: workflow("Daily digest to Telegram", nodes, chain(nodes.map(n => n.name))), title: "Daily digest to Telegram" };
+    }
+  },
+  {
+    id: "webhook-sheets",
+    title: { en: "Webhook → Google Sheets → reply", ar: "ويب هوك → جوجل شيتس → رد" },
+    keywords: ["webhook", "lead", "form submission", "signup", "spreadsheet", "google sheet", "sheets", "sheet", "crm", "store the data", "save the data",
+      "ويب هوك", "ويبهوك", "شيت", "شيتس", "جوجل شيت", "سبريد شيت", "ليد", "ليدز", "داتا", "سجل", "احفظ", "استمارة"],
+    fill: { en: "Spreadsheet ID and sheet name, then send a test POST to the webhook path", ar: "ID الشيت واسم الشيت، وبعدين ابعت POST تجريبي على مسار الويب هوك" },
+    build() {
+      const nodes = [
+        node("New lead (webhook)", "n8n-nodes-base.webhook", row(0),
+          { httpMethod: "POST", path: "new-lead", responseMode: "responseNode", options: {} }),
+        node("Pick the fields", "n8n-nodes-base.set", row(1),
+          { assignments: { assignments: [
+            { id: uid(), name: "name", value: "={{ $json.body.name }}", type: "string" },
+            { id: uid(), name: "email", value: "={{ $json.body.email }}", type: "string" },
+            { id: uid(), name: "received_at", value: "={{ $now.toISO() }}", type: "string" }
+          ] }, includeOtherFields: true, options: {} }),
+        node("Append to Google Sheets", "n8n-nodes-base.googleSheets", row(2),
+          { operation: "append", documentId: { __rl: true, value: "", mode: "id" },
+            sheetName: { __rl: true, value: "Leads", mode: "name" },
+            columns: { mappingMode: "autoMapInputData", value: {}, matchingColumns: [], schema: [] }, options: {} }),
+        node("Reply 200 OK", "n8n-nodes-base.respondToWebhook", row(3),
+          { respondWith: "json", responseBody: "={{ { \"ok\": true } }}", options: {} })
+      ];
+      return { workflow: workflow("Webhook to Google Sheets", nodes, chain(nodes.map(n => n.name))), title: "Webhook to Google Sheets" };
+    }
+  },
+  {
+    id: "gmail-drive",
+    title: { en: "Gmail attachments → Google Drive", ar: "مرفقات جيميل → جوجل درايف" },
+    keywords: ["attachment", "attachments", "gmail", "drive", "save the file", "invoice", "email arrives", "inbox", "backup files",
+      "مرفق", "مرفقات", "جيميل", "ايميل", "إيميل", "درايف", "ملفات", "فاتورة", "احفظ الملف", "الانبوكس"],
+    fill: { en: "Gmail and Google Drive credentials, plus the Drive folder", ar: "بيانات جيميل وجوجل درايف، ومجلد الدرايف" },
+    build() {
+      const nodes = [
+        node("New email", "n8n-nodes-base.gmailTrigger", row(0),
+          { pollTimes: { item: [{ mode: "everyMinute" }] }, simple: true, filters: {} }),
+        node("Has an attachment?", "n8n-nodes-base.if", row(1),
+          cond("={{ ($json.attachments || []).length }}", "0", "number", "filter.operator.gt", "gt")),
+        node("Upload to Drive", "n8n-nodes-base.googleDrive", row(2),
+          { resource: "file", operation: "upload", name: "={{ $('New email').item.json.subject || 'attachment' }}",
+            driveId: { __rl: true, value: "My Drive", mode: "list" },
+            folderId: { __rl: true, value: "root", mode: "list" }, options: {} }),
+        node("Confirm by email", "n8n-nodes-base.gmail", row(3),
+          { sendTo: "={{ $('New email').item.json.from }}", subject: "Saved: {{ $('New email').item.json.subject }}",
+            message: "Your attachment was saved to Google Drive.", options: {} })
+      ];
+      return { workflow: workflow("Gmail attachments to Google Drive", nodes, chain(nodes.map(n => n.name))), title: "Gmail attachments to Google Drive" };
+    }
+  },
+  {
+    id: "rss-slack",
+    title: { en: "RSS → filter → Slack", ar: "RSS → فلترة → سلاك" },
+    keywords: ["rss", "feed", "slack", "keyword", "monitor", "watch", "alert", "notify", "channel",
+      "سلاك", "سلآك", "فييد", "أخبار", "اخبار", "كلمة", "تنبيه", "راقب", "قناة"],
+    fill: { en: "The feed URL, the keyword, and the Slack channel", ar: "لينك الفيد، الكلمة المفتاحية، وقناة سلاك" },
+    build() {
+      const nodes = [
+        node("Read the feed", "n8n-nodes-base.rssFeedRead", row(0),
+          { url: "https://news.ycombinator.com/rss", options: {} }),
+        node("Mentions the keyword?", "n8n-nodes-base.if", row(1),
+          cond("={{ $json.title }}", "ai", "string", "filter.operator.contains", "contains")),
+        node("Post to Slack", "n8n-nodes-base.slack", row(2),
+          { resource: "message", operation: "post", select: "channel",
+            channelId: { __rl: true, value: "", mode: "list" },
+            text: "={{ $json.title }} — {{ $json.link }}" })
+      ];
+      return { workflow: workflow("RSS to Slack on keyword", nodes, chain(nodes.map(n => n.name))), title: "RSS to Slack on keyword" };
+    }
+  },
+  {
+    id: "form-email",
+    title: { en: "Form → email notification", ar: "فورم → إشعار إيميل" },
+    keywords: ["form", "contact", "email me", "send me an email", "inquiry", "message me", "landing page", "subscribe",
+      "فورم", "استمارة", "نموذج", "كلمني", "ابعتلي", "ايميل", "إيميل", "تواصل", "اشتراك"],
+    fill: { en: "Your Gmail/SMTP credentials and the destination address", ar: "بيانات جيميل/SMTP والإيميل اللي هيوصله" },
+    build() {
+      const nodes = [
+        node("Contact form", "n8n-nodes-base.formTrigger", row(0),
+          { formTitle: "Get in touch", formDescription: "Leave your details and we will reply.",
+            formFields: { values: [
+              { fieldLabel: "Name", fieldType: "text", required: true },
+              { fieldLabel: "Email", fieldType: "email", required: true },
+              { fieldLabel: "Message", fieldType: "textarea", required: false }
+            ] }, options: {} }),
+        node("Format the message", "n8n-nodes-base.set", row(1),
+          { assignments: { assignments: [
+            { id: uid(), name: "subject", value: "New message from {{ $json.Name }}", type: "string" },
+            { id: uid(), name: "body", value: "From: {{ $json.Email }}\n\n{{ $json.Message }}", type: "string" }
+          ] }, options: {} }),
+        node("Send the email", "n8n-nodes-base.gmail", row(2),
+          { sendTo: "", subject: "={{ $json.subject }}", message: "={{ $json.body }}", options: {} })
+      ];
+      return { workflow: workflow("Form to email notification", nodes, chain(nodes.map(n => n.name))), title: "Form to email notification" };
+    }
+  },
+  {
+    id: "error-alert",
+    title: { en: "Error workflow → alert", ar: "ووركفلو أخطاء → تنبيه" },
+    keywords: ["error", "errors", "fails", "failure", "when it breaks", "alert me", "monitoring", "crash",
+      "خطأ", "أخطاء", "اخطاء", "فشل", "بيفشل", "تنبيه", "مراقبة", "لو وقع"],
+    fill: { en: "Set it as the error workflow in n8n's settings, then add the Telegram chat ID", ar: "اختاره كـError Workflow في إعدادات n8n، وضيف chat ID تليجرام" },
+    build() {
+      const nodes = [
+        node("On workflow error", "n8n-nodes-base.errorTrigger", row(0), {}),
+        node("Build the alert", "n8n-nodes-base.set", row(1),
+          { assignments: { assignments: [
+            { id: uid(), name: "text", value: "⚠️ {{ $json.workflow.name }} failed at {{ $json.execution.error.node.name }}: {{ $json.execution.error.message }}", type: "string" }
+          ] }, options: {} }),
+        node("Send to Telegram", "n8n-nodes-base.telegram", row(2),
+          { chatId: "", text: "={{ $json.text }}", additionalFields: {} })
+      ];
+      return { workflow: workflow("Workflow error alert", nodes, chain(nodes.map(n => n.name))), title: "Workflow error alert" };
+    }
+  }
+];
+
+const GENERIC = {
+  id: "generic",
+  title: { en: "Scheduled fetch → email", ar: "جلب مجدول → إيميل" },
+  fill: { en: "The API URL, the parsing code, and your SMTP details", ar: "لينك الـAPI، كود التحليل، وبيانات SMTP" },
+  build(ctx) {
+    const nodes = [
+      node("Every day at " + pad(ctx.hour) + ":00", "n8n-nodes-base.scheduleTrigger", row(0),
+        { rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: ctx.hour, triggerAtMinute: 0 }] } }),
+      node("Fetch the data", "n8n-nodes-base.httpRequest", row(1),
+        { url: "https://api.example.com/data", options: {} }),
+      node("Shape the result", "n8n-nodes-base.code", row(2),
+        { jsCode: "const rows = $input.all().map(i => i.json);\nreturn [{ json: { count: rows.length, sample: rows.slice(0, 5) } }];" }),
+      node("Email me", "n8n-nodes-base.emailSend", row(3),
+        { fromEmail: "", toEmail: "", subject: "Daily data", text: "={{ JSON.stringify($json, null, 2) }}", options: {} })
+    ];
+    return { workflow: workflow("Scheduled fetch and email", nodes, chain(nodes.map(n => n.name))), title: "Scheduled fetch and email" };
+  }
+};
+
+function pad(n) { return String(n).padStart(2, "0"); }
+
+function extractHour(text) {
+  const s = String(text || "");
+  let m = s.match(/(\d{1,2})[:.](\d{2})/);
+  if (m) { const h = +m[1]; if (h >= 0 && h <= 23) return h; }
+  m = s.match(/(\d{1,2})\s*(am|pm)\b/i);
+  if (m) { let h = +m[1] % 12; if (/pm/i.test(m[2])) h += 12; return h; }
+  m = s.match(/(?:الساعة|الساعه|at|@)\s*(\d{1,2})/i);
+  if (m) { const h = +m[1]; if (h >= 0 && h <= 23) return h; }
+  m = s.match(/(\d{1,2})\s*(ص|صباحا|صباحاً|م|مساء|مساءً)/);
+  if (m) { let h = +m[1]; if (/^(م|مساء)/.test(m[2]) && h < 12) h += 12; return h % 24; }
+  return 9;
+}
+
+function scoreTemplate(prompt, tpl) {
+  const p = " " + String(prompt).toLowerCase() + " ";
+  let score = 0;
+  for (const k of tpl.keywords) {
+    if (p.includes(k.toLowerCase())) score += k.length > 4 ? 2 : 1;
+  }
+  return score;
+}
+
+function buildOffline(prompt) {
+  const ranked = TEMPLATES.map(tpl => ({ tpl, score: scoreTemplate(prompt, tpl) }))
+    .sort((a, b) => b.score - a.score);
+  const best = ranked[0];
+  const ctx = { hour: extractHour(prompt) };
+  const chosen = best && best.score > 0 ? best.tpl : GENERIC;
+  const out = chosen.build(ctx);
+  return {
+    workflow: out.workflow,
+    title: out.title || out.workflow.name,
+    pattern: chosen.title,
+    fill: chosen.fill,
+    matched: !!(best && best.score > 0),
+    score: best ? best.score : 0
+  };
+}
+/* ============================================================
+   Gemini mode
+   ============================================================ */
+const NODE_CATALOG = [
+  ['n8n-nodes-base.scheduleTrigger', 1.2, '{"rule":{"interval":[{"field":"days","daysInterval":1,"triggerAtHour":9,"triggerAtMinute":0}]}}'],
+  ['n8n-nodes-base.manualTrigger', 1, '{}'],
+  ['n8n-nodes-base.webhook', 2, '{"httpMethod":"POST","path":"my-hook","responseMode":"onReceived","options":{}}'],
+  ['n8n-nodes-base.formTrigger', 2.1, '{"formTitle":"Contact","formFields":{"values":[{"fieldLabel":"Name","fieldType":"text","required":true}]},"options":{}}'],
+  ['n8n-nodes-base.telegramTrigger', 1.1, '{"updates":["message"],"additionalFields":{}}'],
+  ['n8n-nodes-base.gmailTrigger', 1.2, '{"pollTimes":{"item":[{"mode":"everyMinute"}]},"simple":true,"filters":{}}'],
+  ['n8n-nodes-base.errorTrigger', 1, '{}'],
+  ['n8n-nodes-base.httpRequest', 4.2, '{"url":"https://api.example.com/data","options":{}}'],
+  ['n8n-nodes-base.set', 3.4, '{"assignments":{"assignments":[{"id":"a1","name":"field","value":"={{ $json.value }}","type":"string"}]},"options":{}}'],
+  ['n8n-nodes-base.code', 2, '{"jsCode":"return items;"}'],
+  ['n8n-nodes-base.if', 2.2, '{"conditions":{"options":{"caseSensitive":true,"leftValue":"","typeValidation":"strict","version":2},"conditions":[{"id":"c1","leftValue":"={{ $json.status }}","rightValue":"ok","operator":{"type":"string","operation":"contains","name":"filter.operator.contains"}}],"combinator":"and"}}'],
+  ['n8n-nodes-base.wait', 1.1, '{"amount":1,"unit":"hours"}'],
+  ['n8n-nodes-base.gmail', 2.1, '{"sendTo":"","subject":"","message":"","options":{}}'],
+  ['n8n-nodes-base.telegram', 1.2, '{"chatId":"","text":"","additionalFields":{}}'],
+  ['n8n-nodes-base.slack', 2.3, '{"resource":"message","operation":"post","select":"channel","channelId":{"__rl":true,"value":"","mode":"list"},"text":""}'],
+  ['n8n-nodes-base.googleSheets', 4.5, '{"operation":"append","documentId":{"__rl":true,"value":"","mode":"id"},"sheetName":{"__rl":true,"value":"Sheet1","mode":"name"},"columns":{"mappingMode":"autoMapInputData","value":{},"matchingColumns":[],"schema":[]},"options":{}}'],
+  ['n8n-nodes-base.googleDrive', 3, '{"resource":"file","operation":"upload","name":"","driveId":{"__rl":true,"value":"My Drive","mode":"list"},"folderId":{"__rl":true,"value":"root","mode":"list"},"options":{}}'],
+  ['n8n-nodes-base.emailSend', 2.1, '{"fromEmail":"","toEmail":"","subject":"","text":"","options":{}}'],
+  ['n8n-nodes-base.rssFeedRead', 1.1, '{"url":"https://news.ycombinator.com/rss","options":{}}'],
+  ['n8n-nodes-base.respondToWebhook', 1.1, '{"respondWith":"json","responseBody":"={{ { \\"ok\\": true } }}","options":{}}'],
+  ['n8n-nodes-base.noOp', 1, '{}']
+];
+
+function systemPrompt() {
+  const cat = NODE_CATALOG.map(c => "- " + c[0] + " (typeVersion " + c[1] + ") params: " + c[2]).join("\n");
+  return [
+    "You are NodeSmith, an expert n8n workflow architect. Turn the user's automation request into ONE complete n8n workflow that imports cleanly.",
+    "",
+    "Return only a JSON object, no prose, no markdown. Shape:",
+    '{"name":"...","nodes":[...],"connections":{...},"settings":{"executionOrder":"v1"},"active":false,"pinData":{}}',
+    "",
+    "Every node:",
+    '{"parameters":{...},"name":"Human readable","type":"n8n-nodes-base.x","typeVersion":1.2,"position":[x,y],"id":"<uuid v4>"}',
+    "",
+    "Rules:",
+    "1. Exactly one trigger node. Total 3 to 8 nodes.",
+    "2. Unique node names, unique uuid ids. Never reuse an id.",
+    "3. position: trigger at [0,0], each next step +240 x, side branches +140 y.",
+    '4. connections: {"Source name":{"main":[[{"node":"Target name","type":"main","index":0}]]}}. For an If node, main[0] is the true branch and main[1] is the false branch. Every name must match a node exactly.',
+    '5. Never include "credentials".',
+    "6. Leave account identifiers empty strings (chatId, documentId.value, sendTo, channelId.value) so the user connects their own account after import.",
+    "7. Code nodes: jsCode must be valid JavaScript returning an array of {json: ...} objects.",
+    "8. Use only the node types below, with parameters shaped like the samples.",
+    "",
+    "Allowed node types:",
+    cat
+  ].join("\n");
+}
+
+async function geminiListModels(key) {
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(key));
+  const data = await res.json();
+  if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+  const list = (data.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).indexOf("generateContent") !== -1)
+    .map(m => String(m.name || "").replace(/^models\//, ""))
+    .filter(n => /gemini/i.test(n));
+  const rank = (n) => (/flash/i.test(n) ? 0 : 2) + (/preview|exp|image|tts|live|embed/i.test(n) ? 1 : 0) + (/lite/i.test(n) ? 1 : 0);
+  return list.sort((a, b) => rank(a) - rank(b));
+}
+
+async function geminiGenerate(prompt) {
+  if (!state.key) throw new Error(t("genNoKey"));
+  const model = state.model || "gemini-2.5-flash";
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) +
+    ":generateContent?key=" + encodeURIComponent(state.key);
+  const body = {
+    systemInstruction: { parts: [{ text: systemPrompt() }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.25, topP: 0.95, maxOutputTokens: 8192, responseMimeType: "application/json" }
+  };
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+  const cand = (data.candidates || [])[0] || {};
+  const parts = (cand.content && cand.content.parts) || [];
+  const text = parts.map(p => p.text || "").join("");
+  if (!text) throw new Error("Gemini returned an empty answer. Try again or switch the model.");
+  return text;
+}
+
+function parseLoose(text) {
+  let s = String(text).trim();
+  s = s.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const first = s.indexOf("{");
+  const last = s.lastIndexOf("}");
+  if (first > 0 || last < s.length - 1) s = s.slice(first, last + 1);
+  try { return JSON.parse(s); } catch (e) {
+    const fixed = s.replace(/,\s*([}\]])/g, "$1").replace(/[\u201c\u201d]/g, '"');
+    return JSON.parse(fixed);
+  }
+}
+
+/* ---------------- normalize + validate ---------------- */
+function normalizeType(type) {
+  const raw = String(type || "").trim();
+  if (NODE_SPEC[raw]) return raw;
+  const short = raw.split(".").pop().toLowerCase();
+  const hit = Object.keys(NODE_SPEC).find(k => k.split(".").pop().toLowerCase() === short);
+  if (hit) return hit;
+  if (raw.indexOf(".") === -1) return "n8n-nodes-base." + raw;
+  return raw;
+}
+
+function normalizeWorkflow(raw) {
+  const w = raw && raw.workflow && raw.workflow.nodes ? raw.workflow : raw;
+  if (!w || !w.nodes) throw new Error("That answer had no nodes array. Try again.");
+  let nodes = Array.isArray(w.nodes) ? w.nodes.slice() : Object.values(w.nodes);
+  const seen = {};
+  nodes = nodes.filter(n => n && typeof n === "object").map((n, i) => {
+    const type = normalizeType(n.type || "");
+    const spec = NODE_SPEC[type];
+    let name = String(n.name || n.type || ("Node " + (i + 1))).trim() || ("Node " + (i + 1));
+    if (seen[name]) { let k = 2; while (seen[name + " " + k]) k++; name = name + " " + k; }
+    seen[name] = true;
+    const pos = Array.isArray(n.position) && n.position.length >= 2 && isFinite(n.position[0]) && isFinite(n.position[1])
+      ? [Number(n.position[0]), Number(n.position[1])] : null;
+    return {
+      parameters: n.parameters && typeof n.parameters === "object" ? n.parameters : {},
+      name,
+      type,
+      typeVersion: typeof n.typeVersion === "number" ? n.typeVersion : (spec ? spec.v : 1),
+      position: pos,
+      id: n.id && typeof n.id === "string" ? n.id : uid()
+    };
+  });
+  const byName = {};
+  nodes.forEach(n => { byName[n.name] = n; });
+
+  const connections = {};
+  const src = w.connections && typeof w.connections === "object" ? w.connections : {};
+  Object.keys(src).forEach(from => {
+    if (!byName[from]) return;
+    const outs = src[from] && src[from].main;
+    if (!Array.isArray(outs)) return;
+    const clean = outs.map(branch => (Array.isArray(branch) ? branch : [])
+      .filter(c => c && byName[c.node])
+      .map(c => ({ node: c.node, type: c.type || "main", index: typeof c.index === "number" ? c.index : 0 })));
+    if (clean.some(b => b.length)) connections[from] = { main: clean };
+  });
+
+  if (nodes.some(n => !n.position)) layoutNodes(nodes, connections);
+
+  return {
+    name: String(w.name || "Generated workflow").slice(0, 90),
+    nodes,
+    connections,
+    settings: Object.assign({ executionOrder: "v1" }, w.settings || {}),
+    pinData: {},
+    active: false,
+    tags: []
+  };
+}
+
+function layoutNodes(nodes, connections) {
+  const names = nodes.map(n => n.name);
+  const depth = {};
+  const incoming = {};
+  names.forEach(n => { incoming[n] = []; });
+  Object.keys(connections).forEach(from => {
+    ((connections[from].main || [])[0] || []).forEach(c => { if (incoming[c.node]) incoming[c.node].push(from); });
+  });
+  const roots = nodes.filter(n => isTrigger(n.type) || !incoming[n.name].length).map(n => n.name);
+  const queue = roots.slice();
+  roots.forEach(r => { depth[r] = 0; });
+  let guard = 0;
+  while (queue.length && guard++ < 500) {
+    const cur = queue.shift();
+    const branches = (connections[cur] && connections[cur].main) || [];
+    branches.forEach((branch, bi) => {
+      (branch || []).forEach((c, ci) => {
+        if (depth[c.node] === undefined || depth[c.node] < depth[cur] + 1) {
+          depth[c.node] = depth[cur] + 1;
+          queue.push(c.node);
+        }
+      });
+    });
+  }
+  names.forEach(n => { if (depth[n] === undefined) depth[n] = 0; });
+  const counters = {};
+  nodes.forEach(n => {
+    const d = depth[n.name] || 0;
+    counters[d] = (counters[d] || 0) + 1;
+    const i = counters[d] - 1;
+    n.position = [d * 240, (i - 0.5) * 150];
+  });
+}
+
+function validateWorkflow(wf) {
+  const out = [];
+  const nodes = (wf && wf.nodes) || [];
+  const names = nodes.map(n => n.name);
+  const dup = names.filter((n, i) => names.indexOf(n) !== i);
+  if (!nodes.length) out.push({ level: "err", text: "No nodes in the workflow." });
+  if (dup.length) out.push({ level: "err", text: "Duplicate node names: " + dup.join(", ") });
+  const unknown = nodes.filter(n => !knownType(n.type)).map(n => n.name + " (" + n.type + ")");
+  if (unknown.length) out.push({ level: "warn", text: "Not in the built-in catalog, n8n must have it installed: " + unknown.join(", ") });
+  const bad = [];
+  Object.keys(wf.connections || {}).forEach(from => {
+    ((wf.connections[from].main || [])).forEach(branch => (branch || []).forEach(c => {
+      if (names.indexOf(c.node) === -1) bad.push(from + " → " + c.node);
+    }));
+  });
+  if (bad.length) out.push({ level: "err", text: "Connections point at missing nodes: " + bad.join(", ") });
+  const triggers = nodes.filter(n => isTrigger(n.type));
+  if (!triggers.length) out.push({ level: "warn", text: "No trigger node — n8n can still import it, but it will not start on its own." });
+  if (triggers.length > 1) out.push({ level: "warn", text: "More than one trigger node; n8n runs each of them." });
+  const unconnected = nodes.filter(n => {
+    if (isTrigger(n.type)) return false;
+    const hasIn = Object.keys(wf.connections || {}).some(f => ((wf.connections[f].main || [])).some(b => (b || []).some(c => c.node === n.name)));
+    return !hasIn;
+  }).map(n => n.name);
+  if (unconnected.length) out.push({ level: "warn", text: "Not connected to anything: " + unconnected.join(", ") });
+  const empty = nodes.filter(n => !isTrigger(n.type) && n.type !== "n8n-nodes-base.noOp" && (!n.parameters || !Object.keys(n.parameters).length)).map(n => n.name);
+  if (empty.length) out.push({ level: "warn", text: "Empty parameters, needs setup after import: " + empty.join(", ") });
+  if (!out.some(o => o.level === "err")) {
+    out.unshift({ level: "ok", text: "Valid n8n structure: " + nodes.length + " nodes, " + countConnections(wf) + " connections." });
+  }
+  return out;
+}
+
+function countConnections(wf) {
+  let c = 0;
+  Object.keys(wf.connections || {}).forEach(f => ((wf.connections[f].main || [])).forEach(b => { c += (b || []).length; }));
+  return c;
+}
+/* ============================================================
+   Rendering
+   ============================================================ */
+const NODE_W = 196, NODE_H = 72;
+
+function renderAll() {
+  const wf = state.workflow;
+  const out = document.getElementById("wfOut");
+  if (out) out.textContent = wf ? JSON.stringify(wf) : "";
+  $("#wfName").textContent = wf ? wf.name : "—";
+  renderJson();
+  renderInspector();
+  renderChecks();
+  renderCanvas();
+  renderMeta();
+  $("#empty").style.display = wf && wf.nodes.length ? "none" : "grid";
+  updateStatus();
+}
+
+function renderJson() {
+  const view = $("#jsonView");
+  if (!state.workflow) { view.textContent = ""; $("#jsonSize").textContent = ""; return; }
+  const text = JSON.stringify(state.workflow, null, 2);
+  view.innerHTML = highlightJson(text);
+  $("#jsonSize").textContent = (new Blob([text]).size / 1024).toFixed(1) + " KB";
+}
+
+function highlightJson(json) {
+  const safe = esc(json);
+  return safe.replace(/("(?:\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (m) => {
+    let cls = "num";
+    if (/^"/.test(m)) cls = /:$/.test(m) ? "key" : "str";
+    else if (/true|false/.test(m)) cls = "bool";
+    else if (/null/.test(m)) cls = "null";
+    return '<span class="' + cls + '">' + m + "</span>";
+  });
+}
+
+function renderInspector() {
+  const el = $("#inspector");
+  if (!state.workflow) { el.innerHTML = '<p class="hint">' + esc(t("emptyBody")) + "</p>"; return; }
+  el.innerHTML = state.workflow.nodes.map((n) => {
+    const spec = NODE_SPEC[n.type] || {};
+    const sel = state.selected === n.name ? ' style="border-color:rgba(108,140,255,.7)"' : "";
+    return '<div class="insp"' + sel + ' data-node="' + esc(n.name) + '">' +
+      "<h4>" + esc(n.name) + "</h4>" +
+      '<div class="t">' + esc(n.type) + " · v" + esc(n.typeVersion) + (spec.trigger ? " · trigger" : "") + "</div>" +
+      "<pre>" + esc(JSON.stringify(n.parameters, null, 2)) + "</pre></div>";
+  }).join("");
+}
+
+function renderChecks() {
+  const el = $("#checks");
+  if (!state.issues.length) { el.innerHTML = '<p class="hint">' + esc(t("emptyBody")) + "</p>"; return; }
+  el.innerHTML = state.issues.map((i) => {
+    const mark = i.level === "ok" ? "✓" : i.level === "warn" ? "!" : "✕";
+    return '<div class="check ' + i.level + '"><span class="ico">' + mark + "</span><span>" + esc(i.text) + "</span></div>";
+  }).join("");
+}
+
+function renderCanvas() {
+  const wf = state.workflow;
+  const nodesEl = $("#nodes"), edgesEl = $("#edges");
+  nodesEl.innerHTML = "";
+  edgesEl.innerHTML = "";
+  if (!wf || !wf.nodes.length) return;
+
+  const xs = wf.nodes.map(n => n.position[0]), ys = wf.nodes.map(n => n.position[1]);
+  const minX = Math.min.apply(null, xs), minY = Math.min.apply(null, ys);
+  wf.nodes.forEach(n => { n._x = n.position[0] - minX; n._y = n.position[1] - minY; });
+  const byName = {};
+  wf.nodes.forEach(n => { byName[n.name] = n; });
+
+  let maxX = 0, maxY = 0;
+  wf.nodes.forEach(n => { maxX = Math.max(maxX, n._x + NODE_W); maxY = Math.max(maxY, n._y + NODE_H); });
+  edgesEl.setAttribute("width", maxX + 200);
+  edgesEl.setAttribute("height", maxY + 200);
+  edgesEl.setAttribute("viewBox", "0 0 " + (maxX + 200) + " " + (maxY + 200));
+
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  defs.innerHTML = '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4a5468"/></marker>';
+  edgesEl.appendChild(defs);
+
+  Object.keys(wf.connections || {}).forEach((from) => {
+    const src = byName[from];
+    if (!src) return;
+    const branches = (wf.connections[from].main || []);
+    branches.forEach((branch, bi) => {
+      (branch || []).forEach((c) => {
+        const dst = byName[c.node];
+        if (!dst) return;
+        const x1 = src._x + NODE_W, y1 = src._y + NODE_H / 2;
+        const x2 = dst._x, y2 = dst._y + NODE_H / 2;
+        const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", "M" + x1 + "," + y1 + " C" + (x1 + dx) + "," + y1 + " " + (x2 - dx) + "," + y2 + " " + x2 + "," + y2);
+        path.setAttribute("marker-end", "url(#arrow)");
+        edgesEl.appendChild(path);
+        if (bi > 0 && src.type === "n8n-nodes-base.if") {
+          const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          label.setAttribute("x", x1 + dx * 0.55);
+          label.setAttribute("y", y1 + (y2 - y1) * 0.42 - 6);
+          label.setAttribute("class", "edge-label");
+          label.textContent = "false";
+          edgesEl.appendChild(label);
+        }
+      });
+    });
+  });
+
+  wf.nodes.forEach((n) => {
+    const spec = NODE_SPEC[n.type] || {};
+    const div = document.createElement("div");
+    div.className = "node" + (spec.trigger ? " trigger" : "") + (state.selected === n.name ? " sel" : "");
+    div.style.left = n._x + "px";
+    div.style.top = n._y + "px";
+    div.style.width = NODE_W + "px";
+    div.style.height = NODE_H + "px";
+    div.setAttribute("data-node", n.name);
+    div.innerHTML = '<div class="node-head"><span class="node-ico">' + esc(nodeIcon(n.type)) + "</span>" +
+      '<span class="node-name">' + esc(n.name) + "</span></div>" +
+      '<div class="node-type">' + esc(nodeLabel(n.type)) + "</div>" +
+      (spec.trigger ? '<span class="node-badge">trigger</span>' : "");
+    div.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.selected = state.selected === n.name ? null : n.name;
+      renderCanvas();
+      renderInspector();
+      const card = $('.insp[data-node="' + CSS.escape(n.name) + '"]');
+      if (card) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    nodesEl.appendChild(div);
+  });
+}
+
+function renderMeta() {
+  const wf = state.workflow;
+  const m = state.meta;
+  $("#mPattern").textContent = m.pattern ? (state.lang === "ar" ? m.pattern.ar : m.pattern.en) : (m.engine === "gemini" ? "Gemini" : "—");
+  $("#mEngine").textContent = m.engine === "gemini" ? "gemini" : "offline";
+  $("#mSize").textContent = wf ? (wf.nodes.length + " / " + countConnections(wf)) : "—";
+  const alerts = $("#leftAlerts");
+  alerts.innerHTML = "";
+  if (!wf) return;
+  if (m.engine === "offline" && !m.matched) {
+    alerts.innerHTML = '<div class="alert">' + esc(t("noMatch")) + "</div>";
+  } else if (m.fill) {
+    const fill = state.lang === "ar" ? m.fill.ar : m.fill.en;
+    alerts.innerHTML = '<div class="alert ok">' + esc(t("fillIn") + " " + fill) + "</div>";
+  }
+}
+
+function updateStatus() {
+  const wf = state.workflow;
+  $("#stNodes").textContent = (wf ? wf.nodes.length : 0) + " " + t("nodes");
+  $("#stConns").textContent = (wf ? countConnections(wf) : 0) + " " + t("connections");
+  const err = state.issues.filter(i => i.level === "err").length;
+  const warn = state.issues.filter(i => i.level === "warn").length;
+  const st = $("#stCheck");
+  if (!wf) { st.textContent = "ready"; st.className = ""; }
+  else if (err) { st.textContent = err + " error" + (err > 1 ? "s" : ""); st.className = ""; st.style.color = "#ff6f6f"; }
+  else if (warn) { st.textContent = "imports · " + warn + " note" + (warn > 1 ? "s" : ""); st.className = "good"; }
+  else { st.textContent = t("validAll"); st.className = "good"; }
+  $("#stEngine").textContent = state.mode === "gemini" ? "gemini api" : t("offline");
+  $("#stModel").textContent = state.key ? (state.model || "gemini") : t("noKey");
+}
+
+/* ---------------- view: pan + zoom ---------------- */
+function applyView() {
+  const v = state.view;
+  $("#canvasInner").style.transform = "translate(" + v.x + "px," + v.y + "px) scale(" + v.k + ")";
+  $("#zval").textContent = Math.round(v.k * 100) + "%";
+}
+
+function fitView() {
+  const wf = state.workflow;
+  const canvas = $("#canvas");
+  if (!wf || !wf.nodes.length) return;
+  const xs = wf.nodes.map(n => n._x || 0), ys = wf.nodes.map(n => n._y || 0);
+  const minX = Math.min.apply(null, xs), minY = Math.min.apply(null, ys);
+  const maxX = Math.max.apply(null, xs) + NODE_W, maxY = Math.max.apply(null, ys) + NODE_H;
+  const bw = Math.max(1, maxX - minX), bh = Math.max(1, maxY - minY);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const k = Math.min((w - 70) / bw, (h - 130) / bh, 1.3);
+  state.view.k = Math.max(0.25, Math.min(1.6, k));
+  state.view.x = (w - bw * state.view.k) / 2 - minX * state.view.k;
+  state.view.y = (h - bh * state.view.k) / 2 - minY * state.view.k + 14;
+  applyView();
+}
+/* ============================================================
+   UI wiring
+   ============================================================ */
+I18N.en.fillIn = "After import, set:";
+I18N.ar.fillIn = "بعد الاستيراد، اضبط:";
+I18N.en.exportName = "workflow";
+I18N.ar.exportName = "workflow";
+
+const EXAMPLES = {
+  en: [
+    "Every morning at 9, fetch the top Hacker News stories and send them to Telegram",
+    "When a lead submits my form, add the row to Google Sheets and reply OK",
+    "Watch a Gmail inbox for attachments and upload them to Google Drive",
+    "Every day at 8, post new RSS items that mention AI to Slack",
+    "If any workflow fails, alert me on Telegram"
+  ],
+  ar: [
+    "كل يوم الساعة 9 الصبح هات أهم أخبار Hacker News وابعتهم على تليجرام",
+    "لما حد يبعت فورم، ضيف بياناته في جوجل شيتس ورد عليه",
+    "راقب مرفقات جيميل وارفعها على جوجل درايف",
+    "كل يوم الساعة 8 ابعت أخبار RSS اللي فيها AI على سلاك",
+    "لو أي ووركفلو فشل، نبّهني على تليجرام"
+  ]
+};
+
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function applyLang() {
+  const lang = state.lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  $$("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $("#langLabel").textContent = lang === "ar" ? "EN" : "AR";
+  renderExamples();
+  $("#modeHint").textContent = state.mode === "gemini" ? t("hintGemini") : t("hintOffline");
+  renderHow();
+  renderMeta();
+  renderChecks();
+  updateStatus();
+}
+
+function renderExamples() {
+  const box = $("#examples");
+  box.innerHTML = "";
+  (EXAMPLES[state.lang] || EXAMPLES.en).forEach((text) => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = text;
+    b.title = text;
+    b.addEventListener("click", () => {
+      $("#prompt").value = text;
+      $("#charCount").textContent = text.length;
+      generate();
+    });
+    box.appendChild(b);
+  });
+}
+
+function renderHow() {
+  const rows = [["how1t", "how1b"], ["how2t", "how2b"], ["how3t", "how3b"], ["how4t", "how4b"]];
+  $("#howBodyList").innerHTML = rows.map(([h, b]) =>
+    '<div style="margin-bottom:12px"><div style="font-size:12.5px;font-weight:600;margin-bottom:3px">' + esc(t(h)) +
+    '</div><div style="font-size:12px;color:#8b93a3;line-height:1.55">' + esc(t(b)) + "</div></div>").join("");
+}
+
+function setBusy(on, label) {
+  const btn = $("#genBtn");
+  btn.disabled = !!on;
+  btn.querySelector("span").textContent = on ? (label || t("generating")) : t("generate");
+}
+
+function showError(msg) {
+  state.issues = [{ level: "err", text: msg }];
+  renderChecks();
+  $("#stCheck").textContent = "error";
+  $("#stCheck").style.color = "#ff6f6f";
+  toast(msg);
+  const alert = document.createElement("div");
+  alert.className = "alert err";
+  alert.textContent = msg;
+  const box = $("#leftAlerts");
+  box.innerHTML = "";
+  box.appendChild(alert);
+}
+
+function apply(wf, meta) {
+  state.workflow = wf;
+  state.meta = meta || {};
+  state.selected = null;
+  state.issues = validateWorkflow(wf);
+  renderAll();
+  fitView();
+}
+
+async function generate() {
+  const prompt = $("#prompt").value.trim();
+  if (!prompt) { toast(t("genEmpty")); return; }
+  if (state.mode === "gemini" && !state.key) { openKey(); return; }
+  setBusy(true, state.mode === "gemini" ? t("thinking") : t("generating"));
+  try {
+    if (state.mode === "gemini") {
+      const text = await geminiGenerate(prompt);
+      const raw = parseLoose(text);
+      const wf = normalizeWorkflow(raw);
+      apply(wf, { engine: "gemini", pattern: null, matched: true });
+    } else {
+      const r = buildOffline(prompt);
+      const wf = normalizeWorkflow(r.workflow);
+      apply(wf, { engine: "offline", pattern: r.pattern, matched: r.matched, fill: r.fill });
+    }
+  } catch (err) {
+    showError(err && err.message ? err.message : String(err));
+  } finally {
+    setBusy(false);
+  }
+}
+
+/* ---------------- key modal ---------------- */
+function openKey() {
+  $("#keyInput").value = state.key || "";
+  fillModelSelect(state.models, state.model);
+  $("#keyStatus").textContent = state.key ? t("keySaved") : t("keyHint");
+  $("#keyModal").classList.add("open");
+}
+
+function fillModelSelect(models, current) {
+  const sel = $("#modelSelect");
+  sel.innerHTML = "";
+  const list = models.length ? models : ["gemini-2.5-flash"];
+  list.forEach((m) => {
+    const o = document.createElement("option");
+    o.value = m;
+    o.textContent = m;
+    if (m === current) o.selected = true;
+    sel.appendChild(o);
+  });
+  if (!current && list.length) sel.value = list[0];
+}
+
+async function saveKey() {
+  const key = $("#keyInput").value.trim();
+  if (!key) { toast(t("genEmpty")); return; }
+  $("#keyStatus").textContent = t("testing");
+  try {
+    const models = await geminiListModels(key);
+    state.key = key;
+    state.models = models;
+    state.model = $("#modelSelect").value || models[0] || "gemini-2.5-flash";
+    if (models.indexOf(state.model) === -1) state.model = models[0] || state.model;
+    localStorage.setItem(LS.key, state.key);
+    localStorage.setItem(LS.model, state.model);
+    fillModelSelect(models, state.model);
+    $("#keyStatus").textContent = models.length + " " + t("modelsLoaded");
+    updateStatus();
+    toast(t("keySaved"));
+    setTimeout(() => $("#keyModal").classList.remove("open"), 700);
+  } catch (err) {
+    $("#keyStatus").textContent = (err && err.message) || t("keyInvalid");
+    $("#keyStatus").style.color = "#ff8f8f";
+  }
+}
+
+/* ---------------- events ---------------- */
+function wire() {
+  $("#langBtn").addEventListener("click", () => {
+    state.lang = state.lang === "ar" ? "en" : "ar";
+    localStorage.setItem(LS.lang, state.lang);
+    applyLang();
+  });
+  $("#howBtn").addEventListener("click", () => $("#howModal").classList.add("open"));
+  $("#howClose").addEventListener("click", () => $("#howModal").classList.remove("open"));
+  $("#keyBtn").addEventListener("click", openKey);
+  $("#keyCancel").addEventListener("click", () => $("#keyModal").classList.remove("open"));
+  $("#keySave").addEventListener("click", saveKey);
+  $("#keyClear").addEventListener("click", () => {
+    state.key = ""; state.models = []; state.model = "";
+    localStorage.removeItem(LS.key); localStorage.removeItem(LS.model);
+    $("#keyInput").value = "";
+    $("#keyStatus").textContent = t("keyHint");
+    updateStatus();
+    toast(t("keyRemoved"));
+  });
+  $("#modelSelect").addEventListener("change", (e) => {
+    state.model = e.target.value;
+    localStorage.setItem(LS.model, state.model);
+    updateStatus();
+  });
+  $$("#modeSeg button").forEach((b) => b.addEventListener("click", () => {
+    state.mode = b.dataset.mode;
+    $$("#modeSeg button").forEach(x => x.classList.toggle("active", x === b));
+    $("#modeHint").textContent = state.mode === "gemini" ? t("hintGemini") : t("hintOffline");
+    updateStatus();
+  }));
+  $("#genBtn").addEventListener("click", generate);
+  $("#prompt").addEventListener("input", (e) => { $("#charCount").textContent = e.target.value.length; });
+  $("#prompt").addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") generate();
+  });
+  $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
+    $$(".tabs button").forEach(x => x.classList.toggle("active", x === b));
+    $$(".tab-body").forEach(x => x.classList.toggle("active", x.id === "tab-" + b.dataset.tab));
+  }));
+  $("#copyBtn").addEventListener("click", async () => {
+    if (!state.workflow) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(state.workflow, null, 2));
+      toast(t("copyOk"));
+    } catch (e) { toast(t("copyFail")); }
+  });
+  $("#dlBtn").addEventListener("click", () => {
+    if (!state.workflow) return;
+    const slug = (state.workflow.name || "workflow").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workflow";
+    const blob = new Blob([JSON.stringify(state.workflow, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = slug + ".json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    toast(t("downloaded"));
+  });
+  $("#zoomIn").addEventListener("click", () => { state.view.k = Math.min(2, state.view.k * 1.15); applyView(); });
+  $("#zoomOut").addEventListener("click", () => { state.view.k = Math.max(0.25, state.view.k / 1.15); applyView(); });
+  $("#fitBtn").addEventListener("click", fitView);
+
+  const canvas = $("#canvas");
+  let drag = null;
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.target.closest(".node")) return;
+    drag = { x: e.clientX, y: e.clientY, vx: state.view.x, vy: state.view.y };
+    canvas.classList.add("grabbing");
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!drag) return;
+    state.view.x = drag.vx + (e.clientX - drag.x);
+    state.view.y = drag.vy + (e.clientY - drag.y);
+    applyView();
+  });
+  window.addEventListener("mouseup", () => { drag = null; canvas.classList.remove("grabbing"); });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const k2 = Math.min(2, Math.max(0.25, state.view.k * (e.deltaY < 0 ? 1.1 : 0.9)));
+    const ratio = k2 / state.view.k;
+    state.view.x = mx - (mx - state.view.x) * ratio;
+    state.view.y = my - (my - state.view.y) * ratio;
+    state.view.k = k2;
+    applyView();
+  }, { passive: false });
+  $$(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("open"); }));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") $$(".modal").forEach(m => m.classList.remove("open"));
+  });
+}
+
+/* ---------------- boot ---------------- */
+function boot() {
+  applyLang();
+  wire();
+  applyView();
+  try {
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const hp = hash.get("p");
+    if (hp) {
+      $("#prompt").value = hp;
+      $("#charCount").textContent = hp.length;
+      if (hash.get("auto") !== "0") setTimeout(generate, 60);
+    }
+  } catch (e) {}
+  const first = EXAMPLES[state.lang][0];
+  $("#prompt").value = "";
+  $("#prompt").placeholder = first;
+  if (state.key && !state.models.length) {
+    geminiListModels(state.key).then((m) => {
+      state.models = m;
+      if (!state.model || m.indexOf(state.model) === -1) { state.model = m[0] || state.model; localStorage.setItem(LS.model, state.model); }
+      fillModelSelect(m, state.model);
+      updateStatus();
+    }).catch(() => {});
+  }
+  updateStatus();
+}
+boot();
+</script>
+</body>
+</html>
