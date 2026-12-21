@@ -160,6 +160,10 @@ textarea#prompt:focus{border-color:rgba(108,140,255,.55);box-shadow:0 0 0 3px rg
 .insp .t{font:500 10.5px var(--mono);color:#6d7789;word-break:break-all}
 .insp pre{direction:ltr;text-align:left;unicode-bidi:isolate;margin:9px 0 0;font:11.5px/1.6 var(--mono);color:#aab4c6;white-space:pre-wrap;word-break:break-word;
   max-height:170px;overflow:auto;background:#0a0c11;border:1px solid var(--line2);border-radius:6px;padding:8px}
+.chk{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#c3cbda;cursor:pointer;margin:2px 0 4px}
+.chk input{margin:2px 0 0;accent-color:#6c8cff}
+.draftbar{padding:8px 11px;border-bottom:1px solid rgba(240,180,92,.28);background:rgba(240,180,92,.09);
+  color:#f2cf9c;font:500 11px/1.45 Inter,sans-serif;letter-spacing:.01em}
 .check{display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:12px;color:#a9b2c2;border-bottom:1px solid var(--line2)}
 .check:last-child{border-bottom:0}
 .check .ico{flex:0 0 auto;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;
@@ -256,6 +260,7 @@ html[dir=rtl] .brand h1,html[dir=rtl] .empty h2{letter-spacing:0}
         <span data-i18n="generate">Generate workflow</span>
       </button>
       <p class="hint" id="modeHint"></p>
+      <div id="keyNotice"></div>
       <div class="divider"></div>
       <div class="label"><span data-i18n="examples">Examples</span></div>
       <div class="chips" id="examples"></div>
@@ -303,6 +308,7 @@ html[dir=rtl] .brand h1,html[dir=rtl] .empty h2{letter-spacing:0}
           <div class="spacer"></div>
           <span class="mono" style="direction:ltr;font:500 10.5px var(--mono);color:#5d6678" id="jsonSize"></span>
         </div>
+        <div class="draftbar" id="draftBar" data-i18n="draftBar">DRAFT — this workflow has not been through a real n8n import yet. Check nodes, destinations and credentials before you enable it.</div>
         <pre class="json-view" id="jsonView"></pre>
       </div>
       <div class="tab-body" id="tab-inspect"><div class="inspector" id="inspector"></div></div>
@@ -333,7 +339,10 @@ html[dir=rtl] .brand h1,html[dir=rtl] .empty h2{letter-spacing:0}
         <label data-i18n="modelLabel">Model</label>
         <select id="modelSelect"><option value="">—</option></select>
       </div>
-      <p class="hint" id="keyStatus" data-i18n="keyHint">Get one free at aistudio.google.com/apikey → "Create API key".</p>
+      <label class="chk"><input type="checkbox" id="keyRemember"> <span data-i18n="rememberLabel">Keep this key in this browser</span></label>
+      <p class="hint" data-i18n="rememberHint">Off by default: the key lives in memory and is gone when you close the tab. If you tick it, it is stored in this browser's localStorage.</p>
+      <div class="alert" style="margin-top:10px" data-i18n="keyDisclosure">Your prompt is sent to Google's Gemini API with this key. Usage counts against that key's own quota and Google project, and the free tier has rate limits and can change. Nothing is sent anywhere else — there is no server here.</div>
+      <p class="hint" id="keyStatus" data-i18n="keyHint">Create one at aistudio.google.com/apikey → "Create API key".</p>
     </div>
     <div class="foot">
       <button class="btn-ghost" id="keyClear" data-i18n="remove">Remove</button>
@@ -372,7 +381,9 @@ const LS = { key: "nodesmith.gemini.key", model: "nodesmith.gemini.model", lang:
 const state = {
   lang: localStorage.getItem(LS.lang) || "en",
   mode: "templates",
-  key: localStorage.getItem(LS.key) || "",
+  key: "",
+  remember: false,
+  clearedSaved: false,
   model: localStorage.getItem(LS.model) || "",
   models: [],
   workflow: null,
@@ -392,14 +403,22 @@ const I18N = {
     emptyBody: "Type what should happen in plain language — or pick an example on the left — and NodeSmith builds a complete n8n workflow you can import, with the diagram drawn here.",
     tabJson: "Workflow JSON", tabNodes: "Nodes", tabCheck: "Import check", copy: "Copy", download: "Download",
     keyTitle: "Gemini API key",
-    keyBody: "Optional. A free key from Google AI Studio unlocks any prompt. It is saved only in this browser (localStorage) and sent only to Google's API — never to us, because there is no server.",
+    keyBody: "Optional. Your own Google AI Studio key lets Gemini mode answer any prompt. Template mode keeps working without one.",
+    rememberLabel: "Keep this key in this browser",
+    rememberHint: "Off by default: the key lives in memory and is gone when you close the tab. If you tick it, it is stored in this browser's localStorage.",
+    keyDisclosure: "Your prompt is sent to Google's Gemini API with this key. Usage counts against that key's own quota and Google project, and the free tier has rate limits and can change. Nothing is sent anywhere else — there is no server here.",
+    draftBar: "DRAFT — this workflow has not been through a real n8n import yet. Check nodes, destinations and credentials before you enable it.",
+    draftCheck: "Draft: not verified by a real n8n import yet.",
+    keyActive: "Key active",
+    clearedSaved: "A Gemini key saved earlier in this browser was removed on this page load. Keys now stay in memory for the session only, unless you tick \"Keep this key in this browser\" when you enter one.",
+    sessionOnly: "Key active for this session only (not saved).",
     keyLabel: "API key", modelLabel: "Model",
-    keyHint: 'Get one free at aistudio.google.com/apikey → "Create API key".',
+    keyHint: 'Create one at aistudio.google.com/apikey → "Create API key". The free tier has usage limits; billing is on your own Google project.',
     remove: "Remove", cancel: "Cancel", save: "Save", close: "Close",
     howTitle: "How NodeSmith works",
     howBody: "Prompt in, workflow out — the diagram is drawn from the JSON that n8n imports, so what you see is what you get.",
     hintOffline: "No key needed. Matches your prompt against built-in automation patterns and fills in a complete workflow.",
-    hintGemini: "Your prompt goes to Gemini with an n8n schema guide, and comes back as a full workflow. Free tier works.",
+    hintGemini: "Your prompt goes to Google's Gemini API with your key and an n8n schema guide. Usage counts against that key's quota; the free tier has limits.",
     genEmpty: "Write a prompt first, or pick an example.",
     genNoKey: "Add a free Gemini key to use any prompt.",
     copyOk: "JSON copied", copyFail: "Copy failed — select the JSON and copy manually.",
@@ -407,7 +426,7 @@ const I18N = {
     checking: "Checking…", generating: "Generating…", thinking: "Asking Gemini…",
     noMatch: "No exact pattern matched — here is a general starter. Add a Gemini key for anything custom.",
     matched: "Matched pattern", generated: "Generated by Gemini",
-    validAll: "All import checks passed",
+    validAll: "Structure OK — draft",
     nodes: "nodes", connections: "connections", offline: "offline patterns", noKey: "no key",
     keySaved: "Key saved in this browser", keyRemoved: "Key removed", keyInvalid: "That key did not work. Check it and try again.",
     modelsLoaded: "models available", testing: "Checking key…",
@@ -425,14 +444,22 @@ const I18N = {
     emptyBody: "اكتب اللي عايز يحصل بلغتك العادية — أو اختار مثال من الشمال — وNodeSmith يبني ووركفلو n8n كامل تقدر تستورده، والرسمة بتظهر هنا.",
     tabJson: "JSON الووركفلو", tabNodes: "النودز", tabCheck: "فحص الاستيراد", copy: "نسخ", download: "تنزيل",
     keyTitle: "مفتاح Gemini API",
-    keyBody: "اختياري. مفتاح مجاني من Google AI Studio يفتح أي برومبت. بيتحفظ في المتصفح ده بس (localStorage) وبيتبعت لجوجل بس — مفيش سيرفر عندنا.",
+    keyBody: "اختياري. مفتاحك من Google AI Studio يخلي وضع Gemini يجاوب على أي برومبت. وضع القوالب شغال من غير مفتاح.",
+    rememberLabel: "احفظ المفتاح في المتصفح ده",
+    rememberHint: "مقفول افتراضيًا: المفتاح بيفضل في الذاكرة وبيختفي لما تقفل التاب. لو علّمت، بيتحفظ في localStorage بتاع المتصفح.",
+    keyDisclosure: "برومبتك بيتبعت لـGemini API من جوجل بالمفتاح ده. الاستخدام بيتحسب على كوتة المفتاح والمشروع بتاعك في جوجل، والطبقة المجانية ليها حدود وممكن تتغير. مفيش أي حاجة بتتبعت لمكان تاني — مفيش سيرفر هنا.",
+    draftBar: "مسودة — الووركفلو ده لسه مااتجربش باستيراد حقيقي في n8n. راجع النودز والوجهات وبيانات الحسابات قبل ما تفعّله.",
+    draftCheck: "مسودة: لسه مااتأكدتش باستيراد حقيقي في n8n.",
+    keyActive: "المفتاح شغال",
+    clearedSaved: "مفتاح Gemini كان محفوظ في المتصفح ده واتشال عند فتح الصفحة. من دلوقتي المفتاح بيفضل في الذاكرة للجلسة بس، إلا لو علّمت «احفظ المفتاح في المتصفح ده».",
+    sessionOnly: "المفتاح شغال للجلسة دي بس (مش محفوظ).",
     keyLabel: "المفتاح", modelLabel: "الموديل",
-    keyHint: 'هاته مجانًا من aistudio.google.com/apikey ← "Create API key".',
+    keyHint: 'اعمله من aistudio.google.com/apikey ← "Create API key". الطبقة المجانية ليها حدود، والفاتورة على مشروعك في جوجل.',
     remove: "حذف", cancel: "إلغاء", save: "حفظ", close: "إغلاق",
     howTitle: "NodeSmith بيشتغل إزاي",
     howBody: "برومبت يدخل، ووركفلو يطلع — والرسمة بتترسم من نفس الـJSON اللي n8n بيستورده، فاللي بتشوفه هو اللي هيتنفّذ.",
     hintOffline: "من غير مفتاح. بيطابق برومبتك مع أنماط أتمتة جاهزة ويملا ووركفلو كامل.",
-    hintGemini: "برومبتك بيروح لـGemini مع دليل سكيما n8n، ويرجع ووركفلو كامل. الطبقة المجانية كافية.",
+    hintGemini: "برومبتك بيروح لـGemini API من جوجل بمفتاحك مع دليل سكيما n8n. الاستخدام بيتحسب على كوتة المفتاح، والطبقة المجانية ليها حدود.",
     genEmpty: "اكتب برومبت الأول، أو اختار مثال.",
     genNoKey: "ضيف مفتاح Gemini المجاني عشان تستخدم أي برومبت.",
     copyOk: "الـJSON اتنسخ", copyFail: "النسخ فشل — حدد الـJSON وانسخه يدوي.",
@@ -440,7 +467,7 @@ const I18N = {
     checking: "بيفحص…", generating: "بيولّد…", thinking: "بيسأل Gemini…",
     noMatch: "مفيش نمط مطابق بالظبط — دي بداية عامة. ضيف مفتاح Gemini لأي حاجة مخصصة.",
     matched: "النمط المطابق", generated: "اتولد بـGemini",
-    validAll: "كل فحوصات الاستيراد نجحت",
+    validAll: "الهيكل سليم — مسودة",
     nodes: "نود", connections: "وصلة", offline: "أنماط أوفلاين", noKey: "من غير مفتاح",
     keySaved: "المفتاح اتحفظ في المتصفح", keyRemoved: "المفتاح اتحذف", keyInvalid: "المفتاح مش شغال. راجعه وجرب تاني.",
     modelsLoaded: "موديل متاح", testing: "بيفحص المفتاح…",
@@ -1014,7 +1041,7 @@ function renderInspector() {
 function renderChecks() {
   const el = $("#checks");
   if (!state.issues.length) { el.innerHTML = '<p class="hint">' + esc(t("emptyBody")) + "</p>"; return; }
-  el.innerHTML = state.issues.map((i) => {
+  el.innerHTML = '<div class="check warn"><span class="ico">!</span><span>' + esc(t("draftCheck")) + "</span></div>" + state.issues.map((i) => {
     const mark = i.level === "ok" ? "✓" : i.level === "warn" ? "!" : "✕";
     return '<div class="check ' + i.level + '"><span class="ico">' + mark + "</span><span>" + esc(i.text) + "</span></div>";
   }).join("");
@@ -1122,7 +1149,7 @@ function updateStatus() {
   if (!wf) { st.textContent = "ready"; st.className = ""; }
   else if (err) { st.textContent = err + " error" + (err > 1 ? "s" : ""); st.className = ""; st.style.color = "#ff6f6f"; }
   else if (warn) { st.textContent = "imports · " + warn + " note" + (warn > 1 ? "s" : ""); st.className = "good"; }
-  else { st.textContent = t("validAll"); st.className = "good"; }
+  else { st.textContent = t("validAll"); st.className = "good"; st.style.color = "#f0b45c"; }
   $("#stEngine").textContent = state.mode === "gemini" ? "gemini api" : t("offline");
   $("#stModel").textContent = state.key ? (state.model || "gemini") : t("noKey");
 }
@@ -1174,6 +1201,18 @@ const EXAMPLES = {
   ]
 };
 
+function renderKeyState() {
+  const btn = $("#keyBtn");
+  btn.classList.toggle("on", !!state.key);
+  const label = btn.querySelector("span");
+  if (label) label.textContent = state.key ? t("keyActive") : t("apiKey");
+  const box = $("#keyNotice");
+  if (!box) return;
+  if (state.clearedSaved) box.innerHTML = '<div class="alert">' + esc(t("clearedSaved")) + "</div>";
+  else if (state.key && !state.remember) box.innerHTML = '<div class="alert">' + esc(t("sessionOnly")) + "</div>";
+  else box.innerHTML = "";
+}
+
 function toast(msg) {
   const el = $("#toast");
   el.textContent = msg;
@@ -1191,6 +1230,7 @@ function applyLang() {
   renderExamples();
   $("#modeHint").textContent = state.mode === "gemini" ? t("hintGemini") : t("hintOffline");
   renderHow();
+  renderKeyState();
   renderMeta();
   renderChecks();
   updateStatus();
@@ -1275,6 +1315,7 @@ async function generate() {
 /* ---------------- key modal ---------------- */
 function openKey() {
   $("#keyInput").value = state.key || "";
+  $("#keyRemember").checked = !!state.remember;
   fillModelSelect(state.models, state.model);
   $("#keyStatus").textContent = state.key ? t("keySaved") : t("keyHint");
   $("#keyModal").classList.add("open");
@@ -1304,10 +1345,13 @@ async function saveKey() {
     state.models = models;
     state.model = $("#modelSelect").value || models[0] || "gemini-2.5-flash";
     if (models.indexOf(state.model) === -1) state.model = models[0] || state.model;
-    localStorage.setItem(LS.key, state.key);
+    state.remember = $("#keyRemember").checked;
+    if (state.remember) localStorage.setItem(LS.key, state.key);
+    else localStorage.removeItem(LS.key);
     localStorage.setItem(LS.model, state.model);
     fillModelSelect(models, state.model);
-    $("#keyStatus").textContent = models.length + " " + t("modelsLoaded");
+    $("#keyStatus").textContent = models.length + " " + t("modelsLoaded") + " · " + (state.remember ? "" : t("sessionOnly"));
+    renderKeyState();
     updateStatus();
     toast(t("keySaved"));
     setTimeout(() => $("#keyModal").classList.remove("open"), 700);
@@ -1330,10 +1374,12 @@ function wire() {
   $("#keyCancel").addEventListener("click", () => $("#keyModal").classList.remove("open"));
   $("#keySave").addEventListener("click", saveKey);
   $("#keyClear").addEventListener("click", () => {
-    state.key = ""; state.models = []; state.model = "";
-    localStorage.removeItem(LS.key); localStorage.removeItem(LS.model);
+    state.key = ""; state.models = []; state.model = ""; state.remember = false;
+    localStorage.removeItem(LS.key);
     $("#keyInput").value = "";
+    $("#keyRemember").checked = false;
     $("#keyStatus").textContent = t("keyHint");
+    renderKeyState();
     updateStatus();
     toast(t("keyRemoved"));
   });
@@ -1370,7 +1416,7 @@ function wire() {
     const blob = new Blob([JSON.stringify(state.workflow, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = slug + ".json";
+    a.download = "draft-" + slug + ".json";
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
@@ -1413,9 +1459,15 @@ function wire() {
 
 /* ---------------- boot ---------------- */
 function boot() {
+  const legacyKey = localStorage.getItem(LS.key);
+  if (legacyKey) {
+    localStorage.removeItem(LS.key);
+    state.clearedSaved = true;
+  }
   applyLang();
   wire();
   applyView();
+  renderKeyState();
   const first = EXAMPLES[state.lang][0];
   $("#prompt").value = "";
   $("#prompt").placeholder = first;
