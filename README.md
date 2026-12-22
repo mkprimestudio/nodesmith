@@ -13,6 +13,8 @@ Describe an automation in plain language. NodeSmith writes an n8n workflow JSON 
 | **Templates** (default) | nothing | Matches your prompt (English or Arabic) against built-in automation patterns and fills in a complete workflow. |
 | **Gemini** | your own Google AI Studio key | Sends your prompt to Gemini with an n8n schema guide and returns a workflow for anything you describe. |
 
+Gemini mode has not been run against a live key here, so treat its output as the least tested path — it goes through the same structural checks, and nothing more.
+
 ## About the Gemini key
 
 - Your prompt is sent to Google's Gemini API with your key. Usage counts against **that key's own quota and Google project**. The free tier has rate limits and can change. Nothing is billed to this project — there is no project, no server, no backend.
@@ -23,7 +25,7 @@ Describe an automation in plain language. NodeSmith writes an n8n workflow JSON 
 
 ## Drafts, not guarantees
 
-Every workflow this tool writes is a **draft**. It has not been through a real n8n import yet, and the app says so everywhere it matters: the JSON panel carries a draft banner, the import check starts with the same warning, and downloads are named `draft-*.json`.
+Every built-in template here has been imported into a stock n8n 2.50.x instance without errors, and the two If nodes were run to confirm they route to the right branch. Nothing has been run end to end, because that needs your own accounts. The output is still a draft: check the nodes, connect your credentials, then enable it.
 
 Before you enable a generated workflow, check:
 
