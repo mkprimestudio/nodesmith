@@ -407,8 +407,8 @@ const I18N = {
     rememberLabel: "Keep this key in this browser",
     rememberHint: "Off by default: the key lives in memory and is gone when you close the tab. If you tick it, it is stored in this browser's localStorage.",
     keyDisclosure: "Your prompt is sent to Google's Gemini API with this key. Usage counts against that key's own quota and Google project, and the free tier has rate limits and can change. Nothing is sent anywhere else — there is no server here.",
-    draftBar: "DRAFT — this workflow has not been through a real n8n import yet. Check nodes, destinations and credentials before you enable it.",
-    draftCheck: "Draft: not verified by a real n8n import yet.",
+    draftBar: "Every built-in template here has been imported into a stock n8n 2.50.x instance without errors, and the two If nodes were run to confirm they route to the right branch. Nothing has been run end to end, because that needs your own accounts. The output is still a draft: check the nodes, connect your credentials, then enable it.",
+    draftCheck: "Draft: imported into n8n 2.50.x without errors, not run end to end.",
     keyActive: "Key active",
     clearedSaved: "A Gemini key saved earlier in this browser was removed on this page load. Keys now stay in memory for the session only, unless you tick \"Keep this key in this browser\" when you enter one.",
     sessionOnly: "Key active for this session only (not saved).",
@@ -448,8 +448,8 @@ const I18N = {
     rememberLabel: "احفظ المفتاح في المتصفح ده",
     rememberHint: "مقفول افتراضيًا: المفتاح بيفضل في الذاكرة وبيختفي لما تقفل التاب. لو علّمت، بيتحفظ في localStorage بتاع المتصفح.",
     keyDisclosure: "برومبتك بيتبعت لـGemini API من جوجل بالمفتاح ده. الاستخدام بيتحسب على كوتة المفتاح والمشروع بتاعك في جوجل، والطبقة المجانية ليها حدود وممكن تتغير. مفيش أي حاجة بتتبعت لمكان تاني — مفيش سيرفر هنا.",
-    draftBar: "مسودة — الووركفلو ده لسه مااتجربش باستيراد حقيقي في n8n. راجع النودز والوجهات وبيانات الحسابات قبل ما تفعّله.",
-    draftCheck: "مسودة: لسه مااتأكدتش باستيراد حقيقي في n8n.",
+    draftBar: "كل القوالب الجاهزة هنا اتاستوردت في نسخة n8n 2.50.x عادية من غير أخطاء، ونودّي الـIf الاتنين اتشغّلوا للتأكد إنهم بيروحوا للفرع الصح. مفيش حاجة اتشغّلت من الأول للآخر، لأن ده محتاج حساباتك. الناتج لسه مسودة: راجع النودز، وصّل بيانات حساباتك، وبعدين فعّله.",
+    draftCheck: "مسودة: اتاستوردت في n8n 2.50.x من غير أخطاء، وماتشغّلتش من الأول للآخر.",
     keyActive: "المفتاح شغال",
     clearedSaved: "مفتاح Gemini كان محفوظ في المتصفح ده واتشال عند فتح الصفحة. من دلوقتي المفتاح بيفضل في الذاكرة للجلسة بس، إلا لو علّمت «احفظ المفتاح في المتصفح ده».",
     sessionOnly: "المفتاح شغال للجلسة دي بس (مش محفوظ).",
@@ -769,7 +769,7 @@ const NODE_CATALOG = [
   ['n8n-nodes-base.scheduleTrigger', 1.2, '{"rule":{"interval":[{"field":"days","daysInterval":1,"triggerAtHour":9,"triggerAtMinute":0}]}}'],
   ['n8n-nodes-base.manualTrigger', 1, '{}'],
   ['n8n-nodes-base.webhook', 2, '{"httpMethod":"POST","path":"my-hook","responseMode":"onReceived","options":{}}'],
-  ['n8n-nodes-base.formTrigger', 2.1, '{"formTitle":"Contact","formFields":{"values":[{"fieldLabel":"Name","fieldType":"text","required":true}]},"options":{}}'],
+  ['n8n-nodes-base.formTrigger', 2.1, '{"formTitle":"Contact","formDescription":"","formFields":{"values":[{"fieldLabel":"Name","fieldType":"text","required":true}]},"options":{}}'],
   ['n8n-nodes-base.telegramTrigger', 1.1, '{"updates":["message"],"additionalFields":{}}'],
   ['n8n-nodes-base.gmailTrigger', 1.2, '{"pollTimes":{"item":[{"mode":"everyMinute"}]},"simple":true,"filters":{}}'],
   ['n8n-nodes-base.errorTrigger', 1, '{}'],
@@ -988,7 +988,8 @@ function shapeIssues(wf) {
 
     if (!sample || !Object.keys(sample).length || !keys.length) return;
     const sampleKeys = Object.keys(sample);
-    const missing = sampleKeys.filter(function (k) { return keys.indexOf(k) === -1; });
+    // "options" is optional on every n8n node, so never flag it as missing
+    const missing = sampleKeys.filter(function (k) { return k !== "options" && keys.indexOf(k) === -1; });
     const extra = keys.filter(function (k) { return sampleKeys.indexOf(k) === -1; });
     if (missing.length) {
       out.push({ level: "warn", text: '"' + n.name + '" (' + nodeLabel(n.type) + ") has no " + missing.map(function (k) { return "'" + k + "'"; }).join(", ") + " — the known shape for this node includes it." });
