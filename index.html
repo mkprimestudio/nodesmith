@@ -546,14 +546,17 @@ function chain(names) {
 }
 function cond(leftValue, rightValue, opType, opName, operation) {
   return {
-    options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 },
-    conditions: [{
-      id: uid(),
-      leftValue,
-      rightValue,
-      operator: { type: opType || "string", operation: operation || "contains", name: opName || "filter.operator.contains" }
-    }],
-    combinator: "and"
+    conditions: {
+      options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 },
+      conditions: [{
+        id: uid(),
+        leftValue,
+        rightValue,
+        operator: { type: opType || "string", operation: operation || "contains", name: opName || "filter.operator.contains" }
+      }],
+      combinator: "and"
+    },
+    options: {}
   };
 }
 const row = (n, y) => [n * 240, y || 0];
@@ -597,7 +600,7 @@ const TEMPLATES = [
             { id: uid(), name: "name", value: "={{ $json.body.name }}", type: "string" },
             { id: uid(), name: "email", value: "={{ $json.body.email }}", type: "string" },
             { id: uid(), name: "received_at", value: "={{ $now.toISO() }}", type: "string" }
-          ] }, includeOtherFields: true, options: {} }),
+          ] }, options: {} }),
         node("Append to Google Sheets", "n8n-nodes-base.googleSheets", row(2),
           { operation: "append", documentId: { __rl: true, value: "", mode: "id" },
             sheetName: { __rl: true, value: "Leads", mode: "name" },
@@ -619,7 +622,7 @@ const TEMPLATES = [
         node("New email", "n8n-nodes-base.gmailTrigger", row(0),
           { pollTimes: { item: [{ mode: "everyMinute" }] }, simple: true, filters: {} }),
         node("Has an attachment?", "n8n-nodes-base.if", row(1),
-          cond("={{ ($json.attachments || []).length }}", "0", "number", "filter.operator.gt", "gt")),
+          cond("={{ ($json.attachments || []).length }}", 0, "number", "filter.operator.gt", "gt")),
         node("Upload to Drive", "n8n-nodes-base.googleDrive", row(2),
           { resource: "file", operation: "upload", name: "={{ $('New email').item.json.subject || 'attachment' }}",
             driveId: { __rl: true, value: "My Drive", mode: "list" },
@@ -639,11 +642,13 @@ const TEMPLATES = [
     fill: { en: "The feed URL, the keyword, and the Slack channel", ar: "لينك الفيد، الكلمة المفتاحية، وقناة سلاك" },
     build() {
       const nodes = [
-        node("Read the feed", "n8n-nodes-base.rssFeedRead", row(0),
+        node("Check the feed hourly", "n8n-nodes-base.scheduleTrigger", row(0),
+          { rule: { interval: [{ field: "hours", hoursInterval: 1 }] } }),
+        node("Read the feed", "n8n-nodes-base.rssFeedRead", row(1),
           { url: "https://news.ycombinator.com/rss", options: {} }),
-        node("Mentions the keyword?", "n8n-nodes-base.if", row(1),
+        node("Mentions the keyword?", "n8n-nodes-base.if", row(2),
           cond("={{ $json.title }}", "ai", "string", "filter.operator.contains", "contains")),
-        node("Post to Slack", "n8n-nodes-base.slack", row(2),
+        node("Post to Slack", "n8n-nodes-base.slack", row(3),
           { resource: "message", operation: "post", select: "channel",
             channelId: { __rl: true, value: "", mode: "list" },
             text: "={{ $json.title }} — {{ $json.link }}" })
@@ -771,7 +776,7 @@ const NODE_CATALOG = [
   ['n8n-nodes-base.httpRequest', 4.2, '{"url":"https://api.example.com/data","options":{}}'],
   ['n8n-nodes-base.set', 3.4, '{"assignments":{"assignments":[{"id":"a1","name":"field","value":"={{ $json.value }}","type":"string"}]},"options":{}}'],
   ['n8n-nodes-base.code', 2, '{"jsCode":"return items;"}'],
-  ['n8n-nodes-base.if', 2.2, '{"conditions":{"options":{"caseSensitive":true,"leftValue":"","typeValidation":"strict","version":2},"conditions":[{"id":"c1","leftValue":"={{ $json.status }}","rightValue":"ok","operator":{"type":"string","operation":"contains","name":"filter.operator.contains"}}],"combinator":"and"}}'],
+  ['n8n-nodes-base.if', 2.2, '{"conditions":{"options":{"caseSensitive":true,"leftValue":"","typeValidation":"strict","version":2},"conditions":[{"id":"c1","leftValue":"={{ $json.status }}","rightValue":"ok","operator":{"type":"string","operation":"contains","name":"filter.operator.contains"}}],"combinator":"and"},"options":{}}'],
   ['n8n-nodes-base.wait', 1.1, '{"amount":1,"unit":"hours"}'],
   ['n8n-nodes-base.gmail', 2.1, '{"sendTo":"","subject":"","message":"","options":{}}'],
   ['n8n-nodes-base.telegram', 1.2, '{"chatId":"","text":"","additionalFields":{}}'],
@@ -949,6 +954,52 @@ function layoutNodes(nodes, connections) {
   });
 }
 
+const CATALOG_SAMPLES = (function () {
+  const map = {};
+  NODE_CATALOG.forEach(function (row) {
+    try { map[row[0]] = JSON.parse(row[2]); } catch (e) { map[row[0]] = null; }
+  });
+  return map;
+})();
+
+/* Diff every node's parameter keys against the known-good sample for its type.
+   This is the check that catches a filter object sitting at the wrong depth. */
+function shapeIssues(wf) {
+  const out = [];
+  (wf.nodes || []).forEach(function (n) {
+    const sample = CATALOG_SAMPLES[n.type];
+    const params = n.parameters || {};
+    const keys = Object.keys(params);
+
+    if (n.type === "n8n-nodes-base.if" && Array.isArray(params.conditions)) {
+      out.push({ level: "err", text: '"' + n.name + '": conditions is a flat array. n8n If v2 reads parameters.conditions.conditions, so this test is ignored at runtime and every item takes the true branch.' });
+    }
+
+    const filter = params.conditions && params.conditions.conditions;
+    if (Array.isArray(filter)) {
+      filter.forEach(function (c) {
+        const op = c && c.operator ? c.operator : {};
+        const rv = c ? c.rightValue : undefined;
+        if (op.type === "number" && typeof rv === "string" && rv !== "" && rv.charAt(0) !== "=") {
+          out.push({ level: "err", text: '"' + n.name + '": numeric comparison uses the string "' + rv + '" — n8n throws on that at runtime.' });
+        }
+      });
+    }
+
+    if (!sample || !Object.keys(sample).length || !keys.length) return;
+    const sampleKeys = Object.keys(sample);
+    const missing = sampleKeys.filter(function (k) { return keys.indexOf(k) === -1; });
+    const extra = keys.filter(function (k) { return sampleKeys.indexOf(k) === -1; });
+    if (missing.length) {
+      out.push({ level: "warn", text: '"' + n.name + '" (' + nodeLabel(n.type) + ") has no " + missing.map(function (k) { return "'" + k + "'"; }).join(", ") + " — the known shape for this node includes it." });
+    }
+    if (extra.length) {
+      out.push({ level: "warn", text: '"' + n.name + '" (' + nodeLabel(n.type) + ") carries " + extra.map(function (k) { return "'" + k + "'"; }).join(", ") + ", which the known shape for this node does not use." });
+    }
+  });
+  return out;
+}
+
 function validateWorkflow(wf) {
   const out = [];
   const nodes = (wf && wf.nodes) || [];
@@ -976,6 +1027,7 @@ function validateWorkflow(wf) {
   if (unconnected.length) out.push({ level: "warn", text: "Not connected to anything: " + unconnected.join(", ") });
   const empty = nodes.filter(n => !isTrigger(n.type) && n.type !== "n8n-nodes-base.noOp" && (!n.parameters || !Object.keys(n.parameters).length)).map(n => n.name);
   if (empty.length) out.push({ level: "warn", text: "Empty parameters, needs setup after import: " + empty.join(", ") });
+  out.push.apply(out, shapeIssues(wf));
   if (!out.some(o => o.level === "err")) {
     out.unshift({ level: "ok", text: "Valid n8n structure: " + nodes.length + " nodes, " + countConnections(wf) + " connections." });
   }
