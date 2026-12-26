@@ -2,7 +2,7 @@
 
 <img src="banner.png" alt="NodeSmith: a plain prompt in, an importable n8n workflow out" width="1200">
 
-<h1>Describe the automation. Get an n8n workflow you can import.</h1>
+<h1>Describe your automation. Get an n8n workflow.</h1>
 
 <p>
   <a href="https://mkprimestudio.github.io/nodesmith/"><img src="https://img.shields.io/badge/live%20demo-open-8B5CF6?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Open the live demo"></a>
