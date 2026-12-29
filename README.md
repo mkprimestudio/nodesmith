@@ -57,9 +57,9 @@ No build step and no dependencies. Opening `index.html` directly from disk also 
 ## About the Gemini key
 
 - Your prompt is sent to Google's Gemini API with your key, and usage counts against that key's own quota and Google project. Nothing is billed to this project: there is no project, no server, no backend.
-- The key is not saved by default. It is held in memory for the session and is gone when you close the tab.
-- If you tick "Keep this key in this browser", it is written to `localStorage` for this origin. That origin is `mkprimestudio.github.io`, which serves other projects too, and any script running on it can read what is stored there. Leave the box unticked unless you are comfortable with that.
-- "Remove" in the key dialog clears the key from memory and from `localStorage`.
+- The key is never saved. It is held in memory for the tab and is gone when you close it; there is no "remember me" option, because this page is served from `mkprimestudio.github.io`, an origin that other projects share.
+- A key saved by an earlier version of this page is removed on load, and the page says so.
+- "Remove" in the key dialog clears the key from memory.
 - Nothing else leaves the page: no analytics, no backend, no third-party requests other than Google's API and the web font.
 
 ## Drafts, not guarantees
