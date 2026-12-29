@@ -328,7 +328,7 @@ html[dir=rtl] .brand h1,html[dir=rtl] .empty h2{letter-spacing:0}
   <div class="card">
     <header>
       <h3 data-i18n="keyTitle">Gemini API key</h3>
-      <p data-i18n="keyBody">Optional. A free key from Google AI Studio unlocks any prompt. It is saved only in this browser (localStorage) and sent only to Google's API — never to us, because there is no server.</p>
+      <p data-i18n="keyBody">Optional. A free key from Google AI Studio unlocks any prompt. It is never saved: it lives in memory for this tab and is gone when you close it. It is sent only to Google's API — never to us, because there is no server.</p>
     </header>
     <div class="body">
       <div class="field">
@@ -339,8 +339,7 @@ html[dir=rtl] .brand h1,html[dir=rtl] .empty h2{letter-spacing:0}
         <label data-i18n="modelLabel">Model</label>
         <select id="modelSelect"><option value="">—</option></select>
       </div>
-      <label class="chk"><input type="checkbox" id="keyRemember"> <span data-i18n="rememberLabel">Keep this key in this browser</span></label>
-      <p class="hint" data-i18n="rememberHint">Off by default: the key lives in memory and is gone when you close the tab. If you tick it, it is stored in this browser's localStorage.</p>
+      <p class="hint" data-i18n="rememberHint">The key is never saved. It lives in memory for this tab and is gone when you close it.</p>
       <div class="alert" style="margin-top:10px" data-i18n="keyDisclosure">Your prompt is sent to Google's Gemini API with this key. Usage counts against that key's own quota and Google project, and the free tier has rate limits and can change. Nothing is sent anywhere else — there is no server here.</div>
       <p class="hint" id="keyStatus" data-i18n="keyHint">Create one at aistudio.google.com/apikey → "Create API key".</p>
     </div>
@@ -405,12 +404,12 @@ const I18N = {
     keyTitle: "Gemini API key",
     keyBody: "Optional. Your own Google AI Studio key lets Gemini mode answer any prompt. Template mode keeps working without one.",
     rememberLabel: "Keep this key in this browser",
-    rememberHint: "Off by default: the key lives in memory and is gone when you close the tab. If you tick it, it is stored in this browser's localStorage.",
+    rememberHint: "The key is never saved. It lives in memory for this tab and is gone when you close it.",
     keyDisclosure: "Your prompt is sent to Google's Gemini API with this key. Usage counts against that key's own quota and Google project, and the free tier has rate limits and can change. Nothing is sent anywhere else — there is no server here.",
     draftBar: "Every built-in template here has been imported into a stock n8n 2.50.x instance without errors, and the two If nodes were run to confirm they route to the right branch. Nothing has been run end to end, because that needs your own accounts. The output is still a draft: check the nodes, connect your credentials, then enable it.",
     draftCheck: "Draft: imported into n8n 2.50.x without errors, not run end to end.",
     keyActive: "Key active",
-    clearedSaved: "A Gemini key saved earlier in this browser was removed on this page load. Keys now stay in memory for the session only, unless you tick \"Keep this key in this browser\" when you enter one.",
+    clearedSaved: "A Gemini key saved by an earlier version of this page was removed on load. Keys are never saved now: they stay in memory for this tab only.",
     sessionOnly: "Key active for this session only (not saved).",
     keyLabel: "API key", modelLabel: "Model",
     keyHint: 'Create one at aistudio.google.com/apikey → "Create API key". The free tier has usage limits; billing is on your own Google project.',
@@ -446,12 +445,12 @@ const I18N = {
     keyTitle: "مفتاح Gemini API",
     keyBody: "اختياري. مفتاحك من Google AI Studio يخلي وضع Gemini يجاوب على أي برومبت. وضع القوالب شغال من غير مفتاح.",
     rememberLabel: "احفظ المفتاح في المتصفح ده",
-    rememberHint: "مقفول افتراضيًا: المفتاح بيفضل في الذاكرة وبيختفي لما تقفل التاب. لو علّمت، بيتحفظ في localStorage بتاع المتصفح.",
+    rememberHint: "المفتاح مش بيتحفظ خالص: بيفضل في الذاكرة للتاب ده وبيختفي لما تقفله.",
     keyDisclosure: "برومبتك بيتبعت لـGemini API من جوجل بالمفتاح ده. الاستخدام بيتحسب على كوتة المفتاح والمشروع بتاعك في جوجل، والطبقة المجانية ليها حدود وممكن تتغير. مفيش أي حاجة بتتبعت لمكان تاني — مفيش سيرفر هنا.",
     draftBar: "كل القوالب الجاهزة هنا اتاستوردت في نسخة n8n 2.50.x عادية من غير أخطاء، ونودّي الـIf الاتنين اتشغّلوا للتأكد إنهم بيروحوا للفرع الصح. مفيش حاجة اتشغّلت من الأول للآخر، لأن ده محتاج حساباتك. الناتج لسه مسودة: راجع النودز، وصّل بيانات حساباتك، وبعدين فعّله.",
     draftCheck: "مسودة: اتاستوردت في n8n 2.50.x من غير أخطاء، وماتشغّلتش من الأول للآخر.",
     keyActive: "المفتاح شغال",
-    clearedSaved: "مفتاح Gemini كان محفوظ في المتصفح ده واتشال عند فتح الصفحة. من دلوقتي المفتاح بيفضل في الذاكرة للجلسة بس، إلا لو علّمت «احفظ المفتاح في المتصفح ده».",
+    clearedSaved: "مفتاح Gemini كان محفوظ من نسخة قديمة من الصفحة واتشال عند الفتح. من دلوقتي المفتاح مش بيتحفظ خالص: بيفضل في الذاكرة للتاب بس.",
     sessionOnly: "المفتاح شغال للجلسة دي بس (مش محفوظ).",
     keyLabel: "المفتاح", modelLabel: "الموديل",
     keyHint: 'اعمله من aistudio.google.com/apikey ← "Create API key". الطبقة المجانية ليها حدود، والفاتورة على مشروعك في جوجل.',
@@ -1368,7 +1367,7 @@ async function generate() {
 /* ---------------- key modal ---------------- */
 function openKey() {
   $("#keyInput").value = state.key || "";
-  $("#keyRemember").checked = !!state.remember;
+  const _kr = $("#keyRemember"); if (_kr) _kr.checked = false;
   fillModelSelect(state.models, state.model);
   $("#keyStatus").textContent = state.key ? t("keySaved") : t("keyHint");
   $("#keyModal").classList.add("open");
@@ -1398,9 +1397,8 @@ async function saveKey() {
     state.models = models;
     state.model = $("#modelSelect").value || models[0] || "gemini-2.5-flash";
     if (models.indexOf(state.model) === -1) state.model = models[0] || state.model;
-    state.remember = $("#keyRemember").checked;
-    if (state.remember) localStorage.setItem(LS.key, state.key);
-    else localStorage.removeItem(LS.key);
+    state.remember = false;
+    localStorage.removeItem(LS.key);
     localStorage.setItem(LS.model, state.model);
     fillModelSelect(models, state.model);
     $("#keyStatus").textContent = models.length + " " + t("modelsLoaded") + " · " + (state.remember ? "" : t("sessionOnly"));
@@ -1430,7 +1428,7 @@ function wire() {
     state.key = ""; state.models = []; state.model = ""; state.remember = false;
     localStorage.removeItem(LS.key);
     $("#keyInput").value = "";
-    $("#keyRemember").checked = false;
+    const _kr2 = $("#keyRemember"); if (_kr2) _kr2.checked = false;
     $("#keyStatus").textContent = t("keyHint");
     renderKeyState();
     updateStatus();
